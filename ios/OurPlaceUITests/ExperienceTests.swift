@@ -15,8 +15,8 @@ import XCTest
         let suffix = UUID().uuidString.replacingOccurrences(of: "-", with: "").prefix(8).lowercased()
         let username = "ui_" + suffix
         app.textFields["auth.username"].tap(); app.textFields["auth.username"].typeText(username)
-        try enterPassword("ui-test-password-long", field: app.secureTextFields["auth.password"], app: app)
-        try enterPassword("ui-test-password-long", field: app.secureTextFields["auth.confirmation"], app: app)
+        try enterPassword("ui-test-password-long", fieldIdentifier: "auth.password", app: app)
+        try enterPassword("ui-test-password-long", fieldIdentifier: "auth.confirmation", app: app)
         app.swipeUp()
         app.buttons["auth.submit"].tap()
         guard app.tabBars.buttons["待办"].waitForExistence(timeout: 25) else { XCTFail("Registration did not reach the personal home"); return }
@@ -327,21 +327,69 @@ import XCTest
         app.buttons.matching(identifier: identifier).firstMatch.tap()
     }
     private enum InputFailure: Error { case incompleteSecureInput }
-    private func enterPassword(_ fixture: String, field: XCUIElement, app: XCUIApplication) throws {
-        field.tap()
-        // Keep native password AutoFill enabled. Dismiss its system suggestion as
-        // a user choosing their own password would; never bypass secure fields.
+    private func enterPassword(_ fixture: String, fieldIdentifier: String, app: XCUIApplication) throws {
+        // Keep native password AutoFill enabled. iOS 26 can present its strong
+        // password sheet while the first character is being typed. Dismissing
+        // that sheet takes focus away from the field, so wait for the sheet to
+        // disappear and explicitly restore focus before typing the rest.
         let close = app.buttons["Close"]
-        if close.waitForExistence(timeout: 1) { close.tap(); field.tap() }
-        if let value = field.value as? String, value.allSatisfy({ $0 == "•" }) {
-            field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: value.count))
+        func passwordField() -> XCUIElement { app.secureTextFields[fieldIdentifier] }
+        func dismissPasswordSheetIfPresent(timeout: TimeInterval) {
+            guard close.waitForExistence(timeout: timeout) else { return }
+            close.tap()
+            XCTAssertTrue(close.waitForNonExistence(timeout: 3), "Password suggestion sheet must dismiss")
         }
-        field.typeText(String(fixture.prefix(1)))
-        if close.waitForExistence(timeout: 2) { close.tap(); field.tap() }
-        field.typeText(String(fixture.dropFirst()))
-        // Check only masked character count, never include password values in failures.
-        guard let masked = field.value as? String, masked.count == fixture.count else {
+        func focusPasswordField() {
+            let field = passwordField()
+            field.tap()
+            let focused = XCTNSPredicateExpectation(
+                predicate: NSPredicate(format: "hasKeyboardFocus == true"),
+                object: field
+            )
+            XCTAssertEqual(
+                XCTWaiter.wait(for: [focused], timeout: 3),
+                .completed,
+                "Secure field must regain keyboard focus"
+            )
+        }
+        func maskedCount() -> Int {
+            guard let value = passwordField().value as? String else { return 0 }
+            return value.filter { $0 == "•" || $0 == "●" }.count
+        }
+
+        focusPasswordField()
+        dismissPasswordSheetIfPresent(timeout: 1)
+        focusPasswordField()
+        passwordField().typeText(String(fixture.prefix(1)))
+        dismissPasswordSheetIfPresent(timeout: 2)
+        focusPasswordField()
+
+        let existing = maskedCount()
+        if existing > 0 {
+            passwordField().typeText(
+                String(repeating: XCUIKeyboardKey.delete.rawValue, count: existing)
+            )
+        }
+        passwordField().typeText(fixture)
+        // Some iOS versions re-open the sheet after focus returns. Dismiss it
+        // and retry once; the final assertion still requires all real input.
+        if close.waitForExistence(timeout: 1) {
+            close.tap()
+            XCTAssertTrue(close.waitForNonExistence(timeout: 3))
+            focusPasswordField()
+            let remaining = fixture.count - maskedCount()
+            if remaining > 0 {
+                passwordField().typeText(String(fixture.dropFirst(fixture.count - remaining)))
+            }
+        }
+
+        // Check only the masked count, never include password values in failures.
+        guard maskedCount() == fixture.count else {
             screenshot("secure-input-interruption", app)
+            let hierarchy = XCTAttachment(string: app.debugDescription)
+            hierarchy.name = "secure-input-hierarchy"
+            hierarchy.lifetime = .keepAlways
+            add(hierarchy)
             XCTFail("Secure input was interrupted before submission")
             throw InputFailure.incompleteSecureInput
         }
