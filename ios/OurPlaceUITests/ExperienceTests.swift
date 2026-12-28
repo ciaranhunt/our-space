@@ -302,8 +302,17 @@ import XCTest
     private func pickPhoto(_ app: XCUIApplication) throws {
         // The real iOS 26 picker exposes grid photos as PXGGridLayout-Info
         // images. A broad Photo query also matches the covered editor's icon.
+        // The remote Photos extension can take tens of seconds to load on a
+        // clean CI simulator, so wait for its shell and grid separately.
+        let picker = app.navigationBars["Photos"]
+        guard picker.waitForExistence(timeout: 45) else {
+            screenshot("photo-picker-launch-failure", app)
+            let tree = XCTAttachment(string: app.debugDescription); tree.name = "photo-picker-launch-hierarchy"; tree.lifetime = .keepAlways; add(tree)
+            XCTFail("The real system photo picker must finish launching")
+            throw InputFailure.incompleteSecureInput
+        }
         let photo = app.images.matching(identifier: "PXGGridLayout-Info").firstMatch
-        guard photo.waitForExistence(timeout: 10) else {
+        guard photo.waitForExistence(timeout: 30) else {
             screenshot("photo-picker-failure", app)
             let tree = XCTAttachment(string: app.debugDescription); tree.name = "photo-picker-hierarchy"; tree.lifetime = .keepAlways; add(tree)
             XCTFail("The real system photo picker must expose the seeded photo")
