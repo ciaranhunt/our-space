@@ -27,7 +27,7 @@ import XCTest
         screenshot("02-personal-todos", app)
         app.tabBars.buttons["随手记"].tap()
         screenshot("03-personal-notes", app)
-        app.buttons["entry.add"].tap()
+        try await tapWhenReady(app.buttons["entry.add"], name: "notes-add", app: app)
         app.textViews["entry.text"].tap(); app.textViews["entry.text"].typeText("A note worth keeping")
         app.swipeUp(); app.buttons["entry.save"].tap()
         XCTAssertTrue(app.staticTexts["A note worth keeping"].waitForExistence(timeout: 10))
@@ -69,7 +69,7 @@ import XCTest
         XCTAssertTrue(app.buttons["entry.add"].waitForExistence(timeout: 10))
         screenshot("07-couple-records", app)
         app.tabBars.buttons["共同待办"].tap()
-        app.buttons["entry.add"].tap()
+        try await tapWhenReady(app.buttons["entry.add"], name: "couple-todos-add", app: app)
         app.textViews["entry.text"].tap(); app.textViews["entry.text"].typeText("Walk together under the sky")
         app.swipeUp(); app.buttons["entry.save"].tap()
         XCTAssertTrue(app.staticTexts["Walk together under the sky"].waitForExistence(timeout: 10))
@@ -82,13 +82,14 @@ import XCTest
         switchSpace("space.couple", app)
         XCTAssertTrue(app.buttons["标为未完成"].waitForExistence(timeout: 5), "Couple detail must survive space switching")
         app.tabBars.buttons["纪念日"].tap()
-        app.buttons["entry.add"].tap()
+        try await tapWhenReady(app.buttons["entry.add"], name: "anniversaries-add", app: app)
         app.textViews["entry.text"].tap(); app.textViews["entry.text"].typeText("Our first UI journey")
         app.swipeUp(); app.buttons["entry.save"].tap()
         XCTAssertTrue(app.staticTexts["Our first UI journey"].waitForExistence(timeout: 10))
         screenshot("09-couple-anniversaries", app)
         app.tabBars.buttons["心情"].tap()
-        app.buttons["entry.add"].tap()
+        try await tapWhenReady(app.buttons["entry.add"], name: "mood-add", app: app)
+        XCTAssertTrue(app.buttons["平静"].waitForExistence(timeout: 5), "Mood editor must open after the list finishes loading")
         app.buttons["平静"].tap(); app.buttons["entry.save"].tap()
         XCTAssertTrue(app.staticTexts["平静"].waitForExistence(timeout: 10))
         screenshot("10-couple-mood", app)
@@ -154,7 +155,7 @@ import XCTest
         XCTAssertTrue(app.staticTexts[editedNote].waitForExistence(timeout: 10), "Disabling must preserve data")
         try selectLibrary(app)
         app.buttons["feature.inventory"].tap()
-        app.buttons["module.add"].tap()
+        try await tapWhenReady(app.buttons["module.add"], name: "inventory-add", app: app)
         app.textFields["module.name"].tap(); app.textFields["module.name"].typeText("Blue sweater")
         app.textFields["module.location"].tap(); app.textFields["module.location"].typeText("Bedroom / Wardrobe / Drawer 2")
         app.buttons["module.save"].tap()
@@ -194,7 +195,7 @@ import XCTest
         try selectLibrary(app)
         XCTAssertFalse(app.buttons["feature.periods"].exists)
         app.buttons["feature.memories"].tap()
-        app.buttons["module.add"].tap()
+        try await tapWhenReady(app.buttons["module.add"], name: "memories-add", app: app)
         app.textFields["module.name"].tap(); app.textFields["module.name"].typeText("A photo together")
         app.textFields["module.location"].tap(); app.textFields["module.location"].typeText("Shanghai Park")
         app.buttons["module.photo"].tap()
@@ -222,7 +223,8 @@ import XCTest
         app.buttons["module.delete"].tap(); app.alerts.buttons.matching(identifier: "module.delete.confirm").firstMatch.tap()
         try requireModuleList(app)
         app.navigationBars.buttons.firstMatch.tap()
-        app.buttons["feature.meals"].tap(); app.buttons["module.add"].tap()
+        app.buttons["feature.meals"].tap()
+        try await tapWhenReady(app.buttons["module.add"], name: "meals-add", app: app)
         app.textFields["module.name"].tap(); app.textFields["module.name"].typeText("Noodles")
         app.textFields["module.location"].tap(); app.textFields["module.location"].typeText("Corner restaurant")
         app.buttons["module.photo"].tap(); try pickPhoto(app)
@@ -326,6 +328,30 @@ import XCTest
     private func switchSpace(_ identifier: String, _ app: XCUIApplication) {
         app.buttons["space.menu"].tap()
         app.buttons.matching(identifier: identifier).firstMatch.tap()
+    }
+    private func tapWhenReady(_ element: XCUIElement, name: String, app: XCUIApplication, timeout: TimeInterval = 20) async throws {
+        guard element.waitForExistence(timeout: timeout) else {
+            screenshot("\(name)-missing", app)
+            let hierarchy = XCTAttachment(string: app.debugDescription)
+            hierarchy.name = "\(name)-missing-hierarchy"
+            hierarchy.lifetime = .keepAlways
+            add(hierarchy)
+            XCTFail("\(name) must exist before interaction")
+            throw InputFailure.incompleteSecureInput
+        }
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            element.exists && element.isEnabled && element.isHittable
+        }, object: nil)
+        guard await XCTWaiter.fulfillment(of: [ready], timeout: timeout) == .completed else {
+            screenshot("\(name)-not-ready", app)
+            let hierarchy = XCTAttachment(string: app.debugDescription)
+            hierarchy.name = "\(name)-not-ready-hierarchy"
+            hierarchy.lifetime = .keepAlways
+            add(hierarchy)
+            XCTFail("\(name) must become enabled and tappable before interaction")
+            throw InputFailure.incompleteSecureInput
+        }
+        element.tap()
     }
     private enum InputFailure: Error { case incompleteSecureInput }
     private func enterPassword(_ fixture: String, fieldIdentifier: String, app: XCUIApplication) throws {
