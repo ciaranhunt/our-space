@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 enum PlaceSpace: String, CaseIterable { case personal = "个人空间", couple = "情侣空间" }
 enum PlaceRoute: Hashable { case content(String, String), couple(String, String), invitation }
@@ -94,6 +95,13 @@ struct FeatureRoot: View {
 struct AccountEntryView: View {
     @EnvironmentObject private var model: SpaceModel
     @State private var form = PasswordForm()
+    private var disablePasswordAutoFillForUITests: Bool {
+        ProcessInfo.processInfo.arguments.contains("-ui-testing-no-password-autofill")
+    }
+    private func passwordContentType(registering: Bool) -> UITextContentType? {
+        if disablePasswordAutoFillForUITests { return .oneTimeCode }
+        return registering ? .newPassword : .password
+    }
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 26) {
@@ -107,8 +115,8 @@ struct AccountEntryView: View {
                         Picker("账号入口", selection: Binding(get: { form.registering }, set: { form.setMode($0); model.message = "" })) { Text("创建账号").tag(true); Text("欢迎回来").tag(false) }.pickerStyle(.segmented).accessibilityIdentifier("auth.mode")
                         Text(form.registering ? "开启你的空间" : "回到熟悉的日常").font(.title2.bold())
                         field("用户名", symbol: "person") { TextField("英文字母开头的用户名", text: $form.username).textContentType(.username).textInputAutocapitalization(.never).autocorrectionDisabled().accessibilityIdentifier("auth.username") }
-                        field("密码", symbol: "lock") { SecureField(form.registering ? "设置密码" : "输入原密码", text: $form.password).textContentType(form.registering ? .newPassword : .password).accessibilityIdentifier("auth.password") }
-                        if form.registering { field("确认密码", symbol: "checkmark.shield") { SecureField("再次输入密码", text: $form.confirmation).textContentType(.newPassword).accessibilityIdentifier("auth.confirmation") } }
+                        field("密码", symbol: "lock") { SecureField(form.registering ? "设置密码" : "输入原密码", text: $form.password).textContentType(passwordContentType(registering: form.registering)).accessibilityIdentifier("auth.password") }
+                        if form.registering { field("确认密码", symbol: "checkmark.shield") { SecureField("再次输入密码", text: $form.confirmation).textContentType(disablePasswordAutoFillForUITests ? UITextContentType.oneTimeCode : UITextContentType.newPassword).accessibilityIdentifier("auth.confirmation") } }
                         VStack(alignment: .leading, spacing: 6) { ForEach(form.issues, id: \.self) { Text($0).font(.caption).foregroundStyle(.secondary) } }.accessibilityIdentifier("auth.validation")
                         StatusNotice(message: model.message)
                         Button {
