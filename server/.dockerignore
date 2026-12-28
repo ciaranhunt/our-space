@@ -1,0 +1,9 @@
+.env
+.env.*
+!.env.example
+data
+.local
+node_modules
+src
+test
+.git

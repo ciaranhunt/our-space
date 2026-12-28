@@ -1,0 +1,4 @@
+{
+  "desc": "默认允许页面被索引",
+  "rules": [{ "action": "allow", "page": "*" }]
+}

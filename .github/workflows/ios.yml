@@ -1,0 +1,110 @@
+name: iOS validation and package
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      signing:
+        description: 'unsigned always works without Apple credentials; adhoc requires all signing Secrets/Variables'
+        type: choice
+        options: [unsigned, adhoc]
+        default: unsigned
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: ios-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  validate:
+    runs-on: macos-15
+    timeout-minutes: 35
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Verify pinned Xcode and generated project
+        run: |
+          xcodebuild -version
+          python3 ios/scripts/generate-project.py
+          git diff --exit-code -- ios/OurPlace.xcodeproj
+          plutil -lint ios/OurPlace.xcodeproj/project.pbxproj
+      - uses: actions/setup-go@v6
+        with:
+          go-version: "1.25.5"
+          cache-dependency-path: server/go.sum
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+      - name: Go regression and static checks
+        working-directory: server
+        run: |
+          go test -race ./...
+          go vet ./...
+      - name: Mini program regression
+        run: node --test miniprogram/tests/*.test.js
+      - name: Signing configuration regression
+        run: python3 -m unittest discover -s ios/scripts -p 'test_*.py'
+      - name: Simulator tests and analyzer
+        run: bash ios/scripts/simulator-test.sh
+      - name: Upload simulator screenshots
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: OurPlace-UI-screenshots-${{ github.run_number }}
+          path: |
+            ios/build/UI-screenshots/
+            !ios/build/UI-screenshots/**/*.mp4
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Build unsigned device package
+        env:
+          OURPLACE_API_BASE_URL: ${{ vars.OURPLACE_API_BASE_URL }}
+        run: bash ios/scripts/unsigned.sh
+      - uses: actions/upload-artifact@v6
+        with:
+          name: OurPlace-2.2-plugins-memories-UNSIGNED-device-${{ github.run_number }}
+          path: ios/build/artifacts/
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload test evidence
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: OurPlace-test-results-${{ github.run_number }}
+          path: ios/build/*.xcresult
+          if-no-files-found: ignore
+          retention-days: 7
+  adhoc:
+    # Signing never runs in push or PR events, including fork PRs. Only protected default branch manual runs.
+    if: github.event_name == 'workflow_dispatch' && inputs.signing == 'adhoc' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    needs: validate
+    runs-on: macos-15
+    timeout-minutes: 25
+    environment: ios-signing
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Sign and export Ad Hoc IPA
+        env:
+          IOS_CERTIFICATE_P12_BASE64: ${{ secrets.IOS_CERTIFICATE_P12_BASE64 }}
+          IOS_CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+          IOS_PROFILE_BASE64: ${{ secrets.IOS_PROFILE_BASE64 }}
+          IOS_TEAM_ID: ${{ vars.IOS_TEAM_ID }}
+          IOS_BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID }}
+          OURPLACE_API_BASE_URL: ${{ vars.OURPLACE_API_BASE_URL }}
+        run: bash ios/scripts/signed.sh
+      - name: Clean temporary signing material
+        if: always()
+        run: bash ios/scripts/cleanup-signing.sh
+      - uses: actions/upload-artifact@v6
+        with:
+          name: OurPlace-AdHoc-SIGNED-${{ github.run_number }}
+          path: ios/build/artifacts/
+          if-no-files-found: error
+          retention-days: 7

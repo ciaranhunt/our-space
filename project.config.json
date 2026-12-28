@@ -1,0 +1,37 @@
+{
+  "description": "我们的空间：情侣日常与个人小工具",
+  "packOptions": {
+    "ignore": [
+      {
+        "type": "folder",
+        "value": ".git"
+      },
+      {
+        "type": "folder",
+        "value": "node_modules"
+      },
+      {
+        "type": "folder",
+        "value": "server"
+      }
+    ]
+  },
+  "setting": {
+    "urlCheck": true,
+    "es6": true,
+    "enhance": true,
+    "postcss": true,
+    "preloadBackgroundData": false,
+    "minified": false,
+    "minifyWXML": false,
+    "minifyWXSS": false,
+    "useCompilerPlugins": false,
+    "compileHotReLoad": true
+  },
+  "compileType": "miniprogram",
+  "libVersion": "latest",
+  "appid": "touristappid",
+  "projectname": "our-space",
+  "miniprogramRoot": "miniprogram/",
+  "condition": {}
+}

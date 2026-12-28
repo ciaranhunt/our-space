@@ -1,0 +1,31 @@
+<view class="page">
+  <view wx:if="{{kind === 'date'}}">
+    <picker mode="date" value="{{start}}" data-field="start" bindchange="onDate">开始日期：{{start}}</picker>
+    <picker mode="date" value="{{end}}" data-field="end" bindchange="onDate">结束日期：{{end}}</picker>
+    <view class="card">相差 {{days}} 天</view>
+    <view>公历自然日，同日为 0，结束早于开始为负数，不额外包含起始日。不保存日期。</view>
+  </view>
+  <view wx:else>
+    <view wx:if="{{editing}}" class="card">
+      <textarea value="{{text}}" bindinput="onInput" maxlength="{{-1}}" placeholder="写点什么…" disabled="{{busy}}" />
+      <view>最多 {{limit}} 字</view>
+      <button bindtap="onSave" disabled="{{busy}}">保存</button><button bindtap="onCancel" disabled="{{busy}}">取消</button>
+      <view>冲突时请保留草稿，返回刷新列表后重新编辑。</view>
+    </view>
+    <view wx:else>
+      <button bindtap="onNew" disabled="{{busy}}">新增</button>
+      <button bindtap="onRefresh" disabled="{{busy}}">刷新</button>
+      <view wx:if="{{loaded && !items.length}}" class="card">还没有内容，新增第一条吧。</view>
+      <view wx:for="{{items}}" wx:key="id" class="card">
+        <view class="{{item.done ? 'done' : ''}}">{{item.text}}</view><view class="date">{{item.date}}</view>
+        <view wx:if="{{item.mine}}">
+          <button wx:if="{{kind === 'todos'}}" data-id="{{item.id}}" bindtap="onToggle" disabled="{{busy}}">{{item.done ? '标为未完成' : '完成'}}</button>
+          <button data-id="{{item.id}}" bindtap="onEdit" disabled="{{busy}}">编辑</button>
+          <button data-id="{{item.id}}" bindtap="onDelete" disabled="{{busy}}">删除</button>
+        </view><view wx:else>另一半的记录 · 仅作者可编辑</view>
+      </view>
+      <button wx:if="{{next}}" bindtap="onMore" disabled="{{busy}}">加载更早内容</button>
+    </view>
+  </view>
+  <view wx:if="{{busy}}">正在处理…</view><view wx:if="{{error}}" class="error">{{error}}</view>
+</view>

@@ -1,0 +1,29 @@
+# Copy this file to /etc/systemd/system/ourplace-api.service and replace the
+# @...@ values with paths and network settings for your deployment.
+[Unit]
+Description=Our Place Go API (v2.0.0 cadba34)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=@SERVICE_USER@
+WorkingDirectory=@APP_DIR@
+Environment=HOST=@BIND_HOST@
+Environment=PORT=3000
+Environment=DATABASE_PATH=@DATABASE_PATH@
+Environment=MEDIA_DIRECTORY=@MEDIA_DIRECTORY@
+ExecStart=@BINARY_PATH@
+Restart=on-failure
+RestartSec=3
+KillSignal=SIGTERM
+TimeoutStopSec=20
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=@DATA_DIR@
+
+[Install]
+WantedBy=multi-user.target

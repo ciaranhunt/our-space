@@ -1,0 +1,40 @@
+project.private.config.json
+node_modules/
+.env
+.env.*
+!.env.example
+miniprogram/config/env.local.js
+server/data/
+server/.local/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+.DS_Store
+
+# Xcode local state and signing material
+ios/build/
+**/xcuserdata/
+*.xcuserstate
+*.p12
+*.mobileprovision
+*.ipa
+__pycache__/
+
+# Credentials, databases, logs and local archives
+*.pem
+*.key
+*.pfx
+*.cer
+*.db
+*.db-wal
+*.db-shm
+*.log
+*.log.*
+*.xcarchive/
+DerivedData/
+.agents/
+.codex/
+.aws/
+
+# Private uploaded media (default and custom local development directory)
+private-media/

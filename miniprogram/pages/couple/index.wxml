@@ -1,0 +1,41 @@
+<view class="page couple-page">
+  <view class="eyebrow">OUR LITTLE UNIVERSE</view>
+  <view class="heading-row">
+    <view>
+      <view class="page-title">情侣空间</view>
+      <view class="subtitle">把平凡日子，慢慢收集起来。</view>
+    </view>
+    <view class="heart-mark">♡</view>
+  </view>
+
+  <view class="invite-card" wx:if="{{loginState === 'ready' && !isPaired}}">
+    <view class="invite-copy">
+      <view class="invite-title">和喜欢的人一起记录</view>
+      <view class="invite-subtitle">邀请另一半加入你们的专属空间</view>
+      <button class="invite-button" bindtap="onInvitePartner">邀请另一半 <text>→</text></button>
+    </view>
+    <view class="orbit"><view class="orbit-dot">♡</view></view>
+  </view>
+  <view class="paired-card" wx:if="{{loginState === 'ready' && isPaired}}">♡ 已经和另一半连接在一起啦</view>
+  <view class="login-message" wx:if="{{loginState === 'loading'}}">正在连接你的空间…</view>
+  <view class="login-message error-message" wx:if="{{loginState === 'error'}}">{{errorMessage}}</view>
+
+  <button wx:if="{{loginState === 'error'}}" class="invite-button" bindtap="onRetryLogin">重新连接</button>
+
+  <view class="section-heading">
+    <view>
+      <view class="section-title">我们的日常</view>
+      <view class="section-caption">喜欢的瞬间，都值得被记住</view>
+    </view>
+
+  </view>
+
+  <view class="empty-card">
+    <view class="empty-icon">✦</view>
+    <view class="empty-title">查看和记录你们的日常</view>
+    <view class="empty-copy">一顿晚餐、一场散步，或者只是一个有点特别的瞬间。</view>
+    <button class="primary-button" bindtap="onAddRecord"><text class="plus">＋</text> 打开日常记录</button>
+  </view>
+
+  <view class="privacy-note"><text class="lock">♡</text> 你们的空间只对彼此开放</view>
+</view>

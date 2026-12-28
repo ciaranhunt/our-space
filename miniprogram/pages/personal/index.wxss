@@ -1,0 +1,27 @@
+.page { padding: 42rpx 38rpx 56rpx; }
+.eyebrow { color: #899c8b; font-size: 19rpx; letter-spacing: 3rpx; font-weight: 600; }
+.page-title { margin-top: 19rpx; font-size: 48rpx; font-weight: 650; letter-spacing: 1rpx; }
+.subtitle { margin-top: 11rpx; color: #918986; font-size: 25rpx; }
+.welcome-card { position: relative; display: flex; align-items: center; overflow: hidden; min-height: 201rpx; margin-top: 40rpx; padding: 30rpx; border-radius: 27rpx; background: linear-gradient(125deg, #e2ebe2, #eaf0e7 65%, #f1efe4); }
+.welcome-copy { position: relative; z-index: 1; }
+.welcome-title { font-size: 29rpx; font-weight: 600; }
+.welcome-subtitle { margin-top: 12rpx; color: #7d897d; font-size: 22rpx; }
+.sun { position: absolute; right: -10rpx; top: -22rpx; width: 188rpx; height: 188rpx; border: 1rpx solid rgba(255,255,255,.72); border-radius: 50%; }
+.sun::before, .sun::after { content: ''; position: absolute; border: 1rpx solid rgba(255,255,255,.72); border-radius: 50%; }
+.sun::before { inset: 18rpx; }
+.sun::after { inset: 36rpx; }
+.sun-core { position: absolute; z-index: 1; left: 48rpx; top: 48rpx; width: 56rpx; height: 56rpx; border-radius: 50%; background: #f8f4de; box-shadow: 0 0 35rpx rgba(246, 217, 145, .5); }
+.section-title { margin-top: 47rpx; font-size: 32rpx; font-weight: 600; }
+.tool-count { margin-left: 10rpx; color: #aaa29d; font-size: 21rpx; font-weight: 400; }
+.tool-list { margin-top: 21rpx; }
+.tool-card { display: flex; align-items: center; margin-bottom: 16rpx; padding: 23rpx 22rpx; border: 1rpx solid #eee8e2; border-radius: 24rpx; background: #fffdfb; }
+.tool-icon { display: flex; align-items: center; justify-content: center; flex: 0 0 74rpx; height: 74rpx; border-radius: 21rpx; font-size: 34rpx; }
+.sage { background: #eaf0e8; color: #788b79; }
+.peach { background: #f8e9e4; color: #c98275; }
+.lavender { background: #eeebf5; color: #8f83ad; }
+.tool-copy { flex: 1; min-width: 0; margin-left: 20rpx; }
+.tool-title { font-size: 27rpx; font-weight: 600; }
+.tool-subtitle { margin-top: 8rpx; color: #a09995; font-size: 21rpx; }
+.tool-arrow { color: #b8b0aa; font-size: 42rpx; font-family: serif; }
+.coming-note { display: flex; align-items: center; justify-content: center; margin-top: 29rpx; color: #aaa29d; font-size: 21rpx; }
+.sparkle { margin-right: 9rpx; color: #b5a180; font-size: 25rpx; }

@@ -1,0 +1,35 @@
+<view class="page personal-page">
+  <view class="eyebrow">A LITTLE SPACE FOR YOU</view>
+  <view class="page-title">个人空间</view>
+  <view class="subtitle">留一点时间，照顾自己的节奏。</view>
+
+  <view class="welcome-card">
+    <view class="welcome-copy">
+      <view class="welcome-title">你好，今天也辛苦啦</view>
+      <view class="welcome-subtitle">挑一个小工具，让生活轻一点。</view>
+    </view>
+    <view class="sun"><view class="sun-core"></view></view>
+  </view>
+
+  <view class="tool-card" bindtap="onBindEmail" role="button" aria-label="绑定邮箱">
+    <view class="tool-copy">
+      <view class="tool-title">{{email ? '已绑定邮箱' : '绑定邮箱，登录 iOS 客户端'}}</view>
+      <view class="tool-subtitle">{{email || '先在微信验证邮箱，再在 App 使用验证码登录'}}</view>
+      <view wx:if="{{accountError}}" class="tool-subtitle">{{accountError}}</view>
+    </view>
+    <view class="tool-arrow">›</view>
+  </view>
+  <view class="section-title">我的小工具 <text class="tool-count">{{tools.length}} 个</text></view>
+  <view class="tool-list">
+    <view class="tool-card" wx:for="{{tools}}" wx:key="id" data-title="{{item.title}}" bindtap="onOpenTool">
+      <view class="tool-icon {{item.tone}}">{{item.icon}}</view>
+      <view class="tool-copy">
+        <view class="tool-title">{{item.title}}</view>
+        <view class="tool-subtitle">{{item.subtitle}}</view>
+      </view>
+      <view class="tool-arrow">›</view>
+    </view>
+  </view>
+
+  <view class="coming-note"><view class="sparkle">✦</view><view>个人内容仅你可见</view></view>
+</view>

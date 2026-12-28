@@ -1,0 +1,5 @@
+.page { padding: 40rpx; }
+.title { font-size: 40rpx; font-weight: 600; }
+.hint { margin: 24rpx 0; color: #756e6b; font-size: 26rpx; line-height: 1.6; word-break: break-all; }
+input { margin: 24rpx 0; padding: 24rpx; background: #fffdfb; border-radius: 16rpx; }
+button { margin-top: 24rpx; color: #a55463; }

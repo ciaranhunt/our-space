@@ -1,0 +1,12 @@
+.invite-page { padding: 40rpx 38rpx; }
+.title { font-size: 42rpx; font-weight: 600; }
+.caption { margin-top: 14rpx; color: #918986; font-size: 24rpx; line-height: 1.7; }
+.card { margin-top: 28rpx; padding: 30rpx; border-radius: 24rpx; background: #fffdfb; }
+.card-title { font-size: 30rpx; font-weight: 600; }
+.code { display: block; margin-top: 24rpx; padding: 20rpx; background: #f7efec; color: #a7656e; word-break: break-all; font-family: monospace; }
+.primary, .secondary { margin-top: 24rpx; padding: 20rpx; border-radius: 18rpx; font-size: 26rpx; text-align: center; }
+.primary { background: #c77880; color: white; }
+.secondary { background: #eee9e4; color: #776e69; }
+button[disabled] { opacity: .5; }
+.code-input { height: 96rpx; margin-top: 20rpx; padding: 0 16rpx; border: 1rpx solid #e5dcd6; border-radius: 12rpx; font-size: 24rpx; }
+.error { margin-top: 24rpx; color: #a64e54; font-size: 24rpx; line-height: 1.7; }

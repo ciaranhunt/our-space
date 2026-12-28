@@ -1,0 +1,31 @@
+<view class="invite-page">
+  <view class="title">连接另一半</view>
+  <view class="caption">由一人生成邀请码，另一人输入后确认加入。</view>
+  <view wx:if="{{loading}}" class="card">正在连接你的空间…</view>
+  <view wx:elif="{{paired}}" class="card">
+    <view class="card-title">♡ 已连接情侣空间</view>
+    <view class="caption">你们已成为这个空间的两位成员。</view>
+    <button class="primary" bindtap="onBack">回到情侣空间</button>
+  </view>
+  <block wx:else>
+    <view class="card">
+      <view class="card-title">邀请对方</view>
+      <view class="caption">邀请码 24 小时内有效，仅可使用一次，请只发给另一半。</view>
+      <block wx:if="{{invite}}">
+        <text class="code" selectable>{{invite.code}}</text>
+        <view class="caption">有效期至 {{expiresText}}</view>
+        <button class="primary" open-type="share">发送给另一半</button>
+        <button class="primary" disabled="{{busy}}" bindtap="onCopy">复制邀请码</button>
+        <button class="secondary" disabled="{{busy}}" bindtap="onCancel">撤销邀请</button>
+      </block>
+        <button class="secondary" loading="{{busy}}" disabled="{{busy}}" bindtap="onCreate">{{invite ? '重新生成（旧码立即失效，每 30 秒一次）' : '生成邀请码'}}</button>
+    </view>
+    <view class="card">
+      <view class="card-title">接受邀请</view>
+      <input class="code-input" value="{{code}}" bindinput="onInput" maxlength="64" placeholder="粘贴对方的 32 位邀请码" disabled="{{busy}}" />
+      <button class="primary" loading="{{busy}}" disabled="{{busy || !code}}" bindtap="onAccept">确认加入情侣空间</button>
+    </view>
+  </block>
+  <view wx:if="{{error}}" class="error">{{error}}</view>
+  <button class="secondary" disabled="{{busy || loading}}" bindtap="refresh">刷新状态 / 重试连接</button>
+</view>

@@ -1,0 +1,37 @@
+.page { padding: 42rpx 38rpx 54rpx; }
+.eyebrow { color: #bd8588; font-size: 19rpx; letter-spacing: 4rpx; font-weight: 600; }
+.heading-row, .section-heading { display: flex; align-items: center; justify-content: space-between; }
+.heading-row { margin-top: 19rpx; }
+.page-title { font-size: 48rpx; font-weight: 650; letter-spacing: 1rpx; }
+.subtitle { margin-top: 11rpx; color: #918986; font-size: 25rpx; }
+.heart-mark { color: #cf858b; font-size: 62rpx; font-weight: 300; }
+.invite-card {
+  position: relative; display: flex; align-items: center; justify-content: space-between;
+  overflow: hidden; margin-top: 42rpx; padding: 31rpx 30rpx; min-height: 225rpx;
+  border-radius: 28rpx; background: linear-gradient(125deg, #f4dfe0 0%, #f8e9e2 60%, #f8eee5 100%);
+}
+.paired-card, .login-message { margin-top: 42rpx; padding: 28rpx 30rpx; border-radius: 24rpx; background: #f2e8e4; color: #a7656e; font-size: 24rpx; }
+.login-message { background: #fffdfb; color: #928b86; }
+.error-message { color: #a64e54; line-height: 1.6; }
+.invite-copy { position: relative; z-index: 1; }
+.invite-title { font-size: 30rpx; font-weight: 600; }
+.invite-subtitle { margin-top: 10rpx; color: #8b7774; font-size: 22rpx; }
+.invite-button { display: inline-flex; align-items: center; margin-top: 24rpx; padding: 12rpx 18rpx; border-radius: 30rpx; background: #fffaf8; color: #af686f; font-size: 22rpx; line-height: 1.4; }
+.invite-button text { margin-left: 8rpx; }
+.orbit { position: absolute; right: -24rpx; top: 28rpx; width: 190rpx; height: 190rpx; border: 1rpx solid rgba(255,255,255,.58); border-radius: 50%; }
+.orbit::before, .orbit::after { content: ''; position: absolute; border: 1rpx solid rgba(255,255,255,.6); border-radius: 50%; }
+.orbit::before { inset: 17rpx; }
+.orbit::after { inset: 35rpx; }
+.orbit-dot { position: absolute; z-index: 1; left: 42rpx; top: 55rpx; display: flex; align-items: center; justify-content: center; width: 70rpx; height: 70rpx; border-radius: 50%; background: #fff9f4; color: #d18b8e; font-size: 42rpx; box-shadow: 0 8rpx 22rpx rgba(165, 111, 111, .12); }
+.section-heading { margin-top: 47rpx; }
+.section-title { font-size: 32rpx; font-weight: 600; }
+.section-caption { margin-top: 9rpx; color: #a29a96; font-size: 21rpx; }
+.count-pill { padding: 8rpx 15rpx; border-radius: 20rpx; background: #eee9e4; color: #918986; font-size: 20rpx; }
+.empty-card { display: flex; flex-direction: column; align-items: center; margin-top: 22rpx; padding: 43rpx 31rpx 39rpx; border: 1rpx solid #eee8e2; border-radius: 27rpx; background: #fffdfb; text-align: center; }
+.empty-icon { display: flex; align-items: center; justify-content: center; width: 75rpx; height: 75rpx; border-radius: 50%; background: #f8eeeb; color: #ce9292; font-size: 38rpx; }
+.empty-title { margin-top: 22rpx; font-size: 28rpx; font-weight: 600; }
+.empty-copy { max-width: 490rpx; margin-top: 12rpx; color: #9d9591; font-size: 22rpx; line-height: 1.7; }
+.primary-button { margin-top: 27rpx; padding: 15rpx 31rpx; border-radius: 30rpx; background: #c77880; color: #fff; font-size: 24rpx; line-height: 1.45; box-shadow: 0 8rpx 19rpx rgba(197, 120, 128, .2); }
+.plus { margin-right: 7rpx; font-size: 28rpx; }
+.privacy-note { margin-top: 27rpx; color: #a29a96; text-align: center; font-size: 20rpx; }
+.lock { margin-right: 7rpx; color: #c8878b; }

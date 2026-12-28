@@ -1,0 +1,362 @@
+import XCTest
+
+@MainActor final class ExperienceTests: XCTestCase {
+    func testAccountSpacesAndCoupleExperience() async throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launch()
+        XCTAssertTrue(app.buttons["auth.submit"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["auth.submit"].isEnabled, "Empty form must allow a tap with an explanation")
+        screenshot("01-register-light", app)
+        app.swipeUp()
+        app.buttons["auth.submit"].tap()
+        app.swipeDown()
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "请输入用户名")).firstMatch.exists)
+        let suffix = UUID().uuidString.replacingOccurrences(of: "-", with: "").prefix(8).lowercased()
+        let username = "ui_" + suffix
+        app.textFields["auth.username"].tap(); app.textFields["auth.username"].typeText(username)
+        try enterPassword("ui-test-password-long", field: app.secureTextFields["auth.password"], app: app)
+        try enterPassword("ui-test-password-long", field: app.secureTextFields["auth.confirmation"], app: app)
+        app.swipeUp()
+        app.buttons["auth.submit"].tap()
+        guard app.tabBars.buttons["待办"].waitForExistence(timeout: 25) else { XCTFail("Registration did not reach the personal home"); return }
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(app.tabBars.buttons["待办"].waitForExistence(timeout: 15), "Session must restore from the real Keychain after relaunch")
+        screenshot("02-personal-todos", app)
+        app.tabBars.buttons["随手记"].tap()
+        screenshot("03-personal-notes", app)
+        app.buttons["entry.add"].tap()
+        app.textViews["entry.text"].tap(); app.textViews["entry.text"].typeText("A note worth keeping")
+        app.swipeUp(); app.buttons["entry.save"].tap()
+        XCTAssertTrue(app.staticTexts["A note worth keeping"].waitForExistence(timeout: 10))
+        app.staticTexts["A note worth keeping"].tap()
+        XCTAssertTrue(app.buttons["编辑"].waitForExistence(timeout: 5))
+        app.buttons["编辑"].tap()
+        XCTAssertFalse(app.buttons["space.menu"].exists && app.buttons["space.menu"].isHittable, "Editing must block space switching")
+        XCTAssertFalse(app.tabBars.buttons["日期计算"].exists && app.tabBars.buttons["日期计算"].isHittable, "Editing must block tab switching")
+        app.textViews["entry.text"].tap(); app.textViews["entry.text"].typeText(" updated")
+        let editedNote = try XCTUnwrap(app.textViews["entry.text"].value as? String).trimmingCharacters(in: .whitespacesAndNewlines)
+        XCTAssertNotEqual(editedNote, "A note worth keeping")
+        XCTAssertTrue(editedNote.contains("A note worth keeping") && editedNote.contains("updated"))
+        app.swipeUp(); app.buttons["entry.save"].tap()
+        XCTAssertTrue(app.staticTexts[editedNote].waitForExistence(timeout: 10))
+        screenshot("03b-personal-note-edited", app)
+        app.tabBars.buttons["日期计算"].tap()
+        screenshot("04-personal-dates", app)
+        app.tabBars.buttons["随手记"].tap()
+        XCTAssertTrue(app.staticTexts[editedNote].exists, "Each tab must preserve its navigation path")
+        app.buttons["space.menu"].tap()
+        screenshot("05-space-menu", app)
+        app.buttons.matching(identifier: "space.couple").firstMatch.tap()
+        XCTAssertTrue(app.buttons["couple.invite"].waitForExistence(timeout: 5))
+        screenshot("06-unpaired-records", app)
+        app.buttons["couple.invite"].tap()
+        let create = app.buttons["创建邀请码"]
+        await fulfillment(of: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true"), object: create)], timeout: 10)
+        create.tap()
+        let codeLabel = app.staticTexts["invite.code"]
+        XCTAssertTrue(codeLabel.waitForExistence(timeout: 10))
+        let code = codeLabel.label
+        XCTAssertEqual(code.count, 32)
+        let partner = try await request("api/auth/password/register", body: ["username": "partner_" + suffix, "password": "ui-test-partner-password", "confirmation": "ui-test-partner-password"])
+        let token = try XCTUnwrap(partner["token"] as? String)
+        _ = try await request("api/invites/accept", body: ["code": code], token: token)
+        app.swipeUp(); app.buttons["invite.refresh"].tap()
+        XCTAssertTrue(app.staticTexts["已经连接在一起"].waitForExistence(timeout: 10))
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.buttons["entry.add"].waitForExistence(timeout: 10))
+        screenshot("07-couple-records", app)
+        app.tabBars.buttons["共同待办"].tap()
+        app.buttons["entry.add"].tap()
+        app.textViews["entry.text"].tap(); app.textViews["entry.text"].typeText("Walk together under the sky")
+        app.swipeUp(); app.buttons["entry.save"].tap()
+        XCTAssertTrue(app.staticTexts["Walk together under the sky"].waitForExistence(timeout: 10))
+        screenshot("08-couple-todos", app)
+        app.staticTexts["Walk together under the sky"].tap()
+        app.buttons["完成这件事"].tap()
+        XCTAssertTrue(app.buttons["标为未完成"].waitForExistence(timeout: 10))
+        switchSpace("space.personal", app)
+        XCTAssertTrue(app.staticTexts[editedNote].waitForExistence(timeout: 5), "Personal selection and detail path must survive space switching")
+        switchSpace("space.couple", app)
+        XCTAssertTrue(app.buttons["标为未完成"].waitForExistence(timeout: 5), "Couple detail must survive space switching")
+        app.tabBars.buttons["纪念日"].tap()
+        app.buttons["entry.add"].tap()
+        app.textViews["entry.text"].tap(); app.textViews["entry.text"].typeText("Our first UI journey")
+        app.swipeUp(); app.buttons["entry.save"].tap()
+        XCTAssertTrue(app.staticTexts["Our first UI journey"].waitForExistence(timeout: 10))
+        screenshot("09-couple-anniversaries", app)
+        app.tabBars.buttons["心情"].tap()
+        app.buttons["entry.add"].tap()
+        app.buttons["平静"].tap(); app.buttons["entry.save"].tap()
+        XCTAssertTrue(app.staticTexts["平静"].waitForExistence(timeout: 10))
+        screenshot("10-couple-mood", app)
+        try await newModules(app, partnerToken: token, editedNote: editedNote)
+        app.buttons["account.open"].tap()
+        XCTAssertTrue(app.staticTexts["账户与设置"].waitForExistence(timeout: 5))
+        screenshot("07-account", app)
+        app.swipeUp(); app.buttons["account.logout.open"].tap()
+        // iOS 26 exposes each native alert action as an outer Button and a
+        // nested Button with the same identifier. Select the outer match.
+        let cancelLogout = app.alerts.buttons.matching(identifier: "account.logout.cancel").firstMatch
+        guard cancelLogout.waitForExistence(timeout: 5) else { XCTFail("Logout must offer a native cancel action"); return }
+        cancelLogout.tap()
+        XCTAssertTrue(app.alerts.firstMatch.waitForNonExistence(timeout: 5), "Cancel must dismiss the native alert")
+        XCTAssertTrue(app.buttons["account.logout.open"].waitForExistence(timeout: 5), "Cancel must preserve the logged-in account")
+        app.buttons["account.logout.open"].tap()
+        let confirmLogout = app.alerts.buttons.matching(identifier: "account.logout.confirm").firstMatch
+        await fulfillment(of: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: confirmLogout)], timeout: 5)
+        guard confirmLogout.waitForExistence(timeout: 5), confirmLogout.isHittable else {
+            screenshot("logout-confirmation-failure", app)
+            let hierarchy = XCTAttachment(string: app.debugDescription); hierarchy.name = "logout-failure-hierarchy"; hierarchy.lifetime = .keepAlways; add(hierarchy)
+            XCTFail("Native logout confirmation must be visible and tappable"); return
+        }
+        screenshot("07b-logout-confirmation", app)
+        confirmLogout.tap()
+        guard app.buttons["auth.submit"].waitForExistence(timeout: 10) else {
+            screenshot("logout-result-failure", app)
+            XCTFail("Confirmed logout must return to account entry"); return
+        }
+        app.segmentedControls.buttons["欢迎回来"].tap()
+        screenshot("08-login", app)
+        XCTAssertTrue(app.buttons["auth.submit"].isEnabled)
+        XCTAssertFalse(app.secureTextFields["auth.confirmation"].exists)
+        app.textFields["auth.username"].tap(); app.textFields["auth.username"].typeText(username)
+        app.secureTextFields["auth.password"].tap(); app.secureTextFields["auth.password"].typeText("ui-test-password-long")
+        app.swipeUp(); app.buttons["auth.submit"].tap()
+        XCTAssertTrue(app.tabBars.buttons["待办"].waitForExistence(timeout: 20), "Existing account must log in again after logout")
+    }
+    private func newModules(_ app: XCUIApplication, partnerToken: String, editedNote: String) async throws {
+        switchSpace("space.personal", app)
+        try selectLibrary(app)
+        screenshot("11a-personal-library", app)
+        app.buttons["plugins.manage"].tap()
+        let notes = app.switches["plugin.notes"]
+        guard notes.waitForExistence(timeout: 10) else {
+            screenshot("plugin-management-unavailable", app)
+            let tree = XCTAttachment(string: app.debugDescription); tree.name = "plugin-management-hierarchy"; tree.lifetime = .keepAlways; add(tree)
+            XCTFail("Plugin management must render the persisted notes toggle")
+            throw InputFailure.incompleteSecureInput
+        }
+        screenshot("11b-plugin-management", app)
+        try await setPlugin("notes", enabled: false, app: app)
+        app.buttons["plugins.save"].tap()
+        XCTAssertTrue(app.buttons["plugins.manage"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.tabBars.buttons["随手记"].exists)
+        screenshot("11-plugin-disabled-data-preserved", app)
+        app.buttons["plugins.manage"].tap()
+        XCTAssertEqual(app.switches["plugin.notes"].value as? String, "0")
+        try await setPlugin("notes", enabled: true, app: app)
+        app.buttons["plugins.save"].tap()
+        XCTAssertTrue(app.tabBars.buttons["随手记"].waitForExistence(timeout: 10))
+        app.tabBars.buttons["随手记"].tap()
+        XCTAssertTrue(app.staticTexts[editedNote].waitForExistence(timeout: 10), "Disabling must preserve data")
+        try selectLibrary(app)
+        app.buttons["feature.inventory"].tap()
+        app.buttons["module.add"].tap()
+        app.textFields["module.name"].tap(); app.textFields["module.name"].typeText("Blue sweater")
+        app.textFields["module.location"].tap(); app.textFields["module.location"].typeText("Bedroom / Wardrobe / Drawer 2")
+        app.buttons["module.save"].tap()
+        XCTAssertTrue(app.staticTexts["Blue sweater"].waitForExistence(timeout: 10))
+        app.buttons["module.filter"].tap()
+        app.textFields["filter.keyword"].tap(); app.textFields["filter.keyword"].typeText("sweater")
+        app.textFields["filter.location"].tap(); app.textFields["filter.location"].typeText("Wardrobe")
+        app.buttons["filter.apply"].tap()
+        XCTAssertTrue(app.staticTexts["Blue sweater"].waitForExistence(timeout: 10))
+        app.buttons["module.filter"].tap()
+        screenshot("12-inventory-search", app)
+        app.staticTexts["Blue sweater"].tap()
+        app.buttons["module.edit"].tap()
+        app.textFields["module.name"].tap(); app.textFields["module.name"].typeText(" updated")
+        let editedInventory = try XCTUnwrap(app.textFields["module.name"].value as? String)
+        XCTAssertTrue(editedInventory.contains("Blue sweater") && editedInventory.contains("updated"))
+        app.buttons["module.save"].tap()
+        XCTAssertTrue(app.staticTexts[editedInventory].waitForExistence(timeout: 10))
+        try selectLibrary(app)
+        // Pop to the library root through the native back button.
+        for _ in 0..<3 { if app.buttons["profile.open"].exists { break }; app.navigationBars.buttons.firstMatch.tap() }
+        app.buttons["profile.open"].tap()
+        app.buttons["profile.gender"].tap()
+        app.buttons["女生"].tap()
+        app.buttons["profile.save"].tap()
+        XCTAssertTrue(app.staticTexts["已保存"].waitForExistence(timeout: 10))
+        screenshot("13-member-gender", app)
+        app.navigationBars.buttons.firstMatch.tap()
+        app.buttons["feature.periods"].tap()
+        XCTAssertTrue(app.staticTexts["cycle.insufficient"].waitForExistence(timeout: 10))
+        app.buttons["cycle.add"].tap(); app.buttons["cycle.save"].tap()
+        XCTAssertTrue(app.staticTexts["尚未记录结束日期"].waitForExistence(timeout: 10))
+        screenshot("14-private-cycle-history", app)
+        let partnerCycles = try await request("api/modules/periods", body: [:], token: partnerToken, method: "GET")
+        XCTAssertEqual((partnerCycles["entries"] as? [[String: Any]])?.count, 0, "Partner must not receive the private UI-created record")
+        switchSpace("space.couple", app)
+        try selectLibrary(app)
+        XCTAssertFalse(app.buttons["feature.periods"].exists)
+        app.buttons["feature.memories"].tap()
+        app.buttons["module.add"].tap()
+        app.textFields["module.name"].tap(); app.textFields["module.name"].typeText("A photo together")
+        app.textFields["module.location"].tap(); app.textFields["module.location"].typeText("Shanghai Park")
+        app.buttons["module.photo"].tap()
+        try pickPhoto(app)
+        app.buttons["module.save"].tap()
+        try requireRecord("A photo together", app: app)
+        app.buttons["module.filter"].tap()
+        app.textFields["filter.location"].tap(); app.textFields["filter.location"].typeText("Shanghai")
+        let dateFilter = app.switches["filter.dates"]
+        let nativeDateFilter = dateFilter.switches.firstMatch
+        (nativeDateFilter.exists ? nativeDateFilter : dateFilter).tap()
+        XCTAssertEqual(dateFilter.value as? String, "1")
+        screenshot("15b-photo-combined-date-location-filter", app)
+        app.buttons["filter.apply"].tap(); app.buttons["module.filter"].tap()
+        XCTAssertTrue(app.staticTexts["A photo together"].waitForExistence(timeout: 10))
+        app.staticTexts["A photo together"].tap()
+        try await requireLoadedPhoto(app)
+        screenshot("15-photo-upload-detail", app)
+        app.buttons["module.edit"].tap()
+        app.textFields["module.name"].tap(); app.textFields["module.name"].typeText(" updated")
+        let editedMemory = try XCTUnwrap(app.textFields["module.name"].value as? String)
+        XCTAssertTrue(editedMemory.contains("A photo together") && editedMemory.contains("updated"))
+        app.buttons["module.save"].tap()
+        XCTAssertTrue(app.staticTexts[editedMemory].waitForExistence(timeout: 10))
+        app.buttons["module.delete"].tap(); app.alerts.buttons.matching(identifier: "module.delete.confirm").firstMatch.tap()
+        try requireModuleList(app)
+        app.navigationBars.buttons.firstMatch.tap()
+        app.buttons["feature.meals"].tap(); app.buttons["module.add"].tap()
+        app.textFields["module.name"].tap(); app.textFields["module.name"].typeText("Noodles")
+        app.textFields["module.location"].tap(); app.textFields["module.location"].typeText("Corner restaurant")
+        app.buttons["module.photo"].tap(); try pickPhoto(app)
+        app.buttons["module.save"].tap()
+        try requireRecord("Noodles", app: app)
+        app.staticTexts["Noodles"].tap(); app.buttons["module.edit"].tap()
+        app.textFields["module.name"].tap(); app.textFields["module.name"].typeText(" updated")
+        let editedMeal = try XCTUnwrap(app.textFields["module.name"].value as? String)
+        XCTAssertTrue(editedMeal.contains("Noodles") && editedMeal.contains("updated"))
+        app.buttons["module.save"].tap()
+        XCTAssertTrue(app.staticTexts[editedMeal].waitForExistence(timeout: 10))
+        try await requireLoadedPhoto(app)
+        screenshot("16-meal-detail", app)
+        app.buttons["module.delete"].tap(); app.alerts.buttons.matching(identifier: "module.delete.confirm").firstMatch.tap()
+        try requireModuleList(app)
+    }
+    private func requireModuleList(_ app: XCUIApplication) throws {
+        guard app.buttons["module.add"].waitForExistence(timeout: 10) else {
+            screenshot("module-list-return-failure", app)
+            let tree = XCTAttachment(string: app.debugDescription); tree.name = "module-list-return-hierarchy"; tree.lifetime = .keepAlways; add(tree)
+            XCTFail("Successful deletion must return to the module list")
+            throw InputFailure.incompleteSecureInput
+        }
+    }
+    private func requireLoadedPhoto(_ app: XCUIApplication) async throws {
+        let visible = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            app.images.matching(identifier: "media.loaded").allElementsBoundByIndex.contains { $0.isHittable }
+        }, object: nil)
+        guard await XCTWaiter.fulfillment(of: [visible], timeout: 15) == .completed else {
+            screenshot("remote-photo-load-failure", app)
+            XCTFail("The authenticated saved photo must finish loading and be visible")
+            throw InputFailure.incompleteSecureInput
+        }
+    }
+    private func requireRecord(_ name: String, app: XCUIApplication) throws {
+        guard app.staticTexts[name].waitForExistence(timeout: 20) else {
+            screenshot("record-save-failure", app)
+            let tree = XCTAttachment(string: app.debugDescription); tree.name = "record-save-hierarchy"; tree.lifetime = .keepAlways; add(tree)
+            app.swipeUp(); screenshot("record-save-status", app)
+            XCTFail("The real media upload and record save must complete before continuing")
+            throw InputFailure.incompleteSecureInput
+        }
+    }
+    private func setPlugin(_ id: String, enabled: Bool, app: XCUIApplication) async throws {
+        let row = app.switches["plugin." + id]
+        guard row.waitForExistence(timeout: 10) else { throw InputFailure.incompleteSecureInput }
+        // iOS 26 exposes a SwiftUI Toggle wrapper plus its native switch. The
+        // wrapper's center is its label; use the actual switch's accessibility node.
+        let native = row.switches.firstMatch
+        let control = native.exists ? native : row
+        XCTAssertTrue(control.isHittable)
+        control.tap()
+        let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", enabled ? "1" : "0"), object: row)
+        let result = await XCTWaiter.fulfillment(of: [changed], timeout: 5)
+        guard result == .completed else {
+            screenshot("plugin-switch-did-not-change", app)
+            let tree = XCTAttachment(string: app.debugDescription); tree.name = "plugin-switch-hierarchy"; tree.lifetime = .keepAlways; add(tree)
+            XCTFail("The native plugin switch must change before saving")
+            throw InputFailure.incompleteSecureInput
+        }
+    }
+    private func selectLibrary(_ app: XCUIApplication) throws {
+        // Both spaces retain their native TabViews; iOS 26 additionally exposes
+        // duplicate parent/child tab buttons. Tap a visible interactive match.
+        let candidates = app.tabBars.buttons.matching(NSPredicate(format: "label == %@", "功能库"))
+        guard let button = candidates.allElementsBoundByIndex.first(where: { $0.isHittable }) else {
+            screenshot("library-tab-unavailable", app)
+            let tree = XCTAttachment(string: app.debugDescription); tree.name = "library-tab-hierarchy"; tree.lifetime = .keepAlways; add(tree)
+            XCTFail("The current space must expose an interactive native feature library tab")
+            throw InputFailure.incompleteSecureInput
+        }
+        button.tap()
+        XCTAssertTrue(button.isSelected, "The tapped native feature library tab must become selected")
+    }
+    private func pickPhoto(_ app: XCUIApplication) throws {
+        // The real iOS 26 picker exposes grid photos as PXGGridLayout-Info
+        // images. A broad Photo query also matches the covered editor's icon.
+        let photo = app.images.matching(identifier: "PXGGridLayout-Info").firstMatch
+        guard photo.waitForExistence(timeout: 10) else {
+            screenshot("photo-picker-failure", app)
+            let tree = XCTAttachment(string: app.debugDescription); tree.name = "photo-picker-hierarchy"; tree.lifetime = .keepAlways; add(tree)
+            XCTFail("The real system photo picker must expose the seeded photo")
+            throw InputFailure.incompleteSecureInput
+        }
+        screenshot("15a-system-photo-picker", app)
+        // The remote iOS 26 Photos grid reports a visible frame but a {-1,-1}
+        // AX hit point. Touch the center of that measured, fully visible photo;
+        // selection, decoding and upload must still happen through the real UI.
+        let frame = photo.frame
+        guard frame.width >= 10, frame.height >= 10, app.frame.contains(frame) else {
+            XCTFail("The seeded system photo must be fully visible before touching it")
+            throw InputFailure.incompleteSecureInput
+        }
+        photo.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        guard app.images["module.photo.preview"].waitForExistence(timeout: 15) else {
+            screenshot("photo-transfer-failure", app)
+            XCTFail("Selecting the system photo must produce a decoded editor preview")
+            throw InputFailure.incompleteSecureInput
+        }
+    }
+    private func switchSpace(_ identifier: String, _ app: XCUIApplication) {
+        app.buttons["space.menu"].tap()
+        app.buttons.matching(identifier: identifier).firstMatch.tap()
+    }
+    private enum InputFailure: Error { case incompleteSecureInput }
+    private func enterPassword(_ fixture: String, field: XCUIElement, app: XCUIApplication) throws {
+        field.tap()
+        // Keep native password AutoFill enabled. Dismiss its system suggestion as
+        // a user choosing their own password would; never bypass secure fields.
+        let close = app.buttons["Close"]
+        if close.waitForExistence(timeout: 1) { close.tap(); field.tap() }
+        if let value = field.value as? String, value.allSatisfy({ $0 == "•" }) {
+            field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: value.count))
+        }
+        field.typeText(String(fixture.prefix(1)))
+        if close.waitForExistence(timeout: 2) { close.tap(); field.tap() }
+        field.typeText(String(fixture.dropFirst()))
+        // Check only masked character count, never include password values in failures.
+        guard let masked = field.value as? String, masked.count == fixture.count else {
+            screenshot("secure-input-interruption", app)
+            XCTFail("Secure input was interrupted before submission")
+            throw InputFailure.incompleteSecureInput
+        }
+    }
+    private func screenshot(_ name: String, _ app: XCUIApplication) {
+        let attachment = XCTAttachment(screenshot: app.screenshot()); attachment.name = name; attachment.lifetime = .keepAlways; add(attachment)
+    }
+    private func request(_ path: String, body: [String: String], token: String? = nil, method: String = "POST") async throws -> [String: Any] {
+        // Ephemeral CI-only localhost API; production app configuration is built separately.
+        var request = URLRequest(url: URL(string: "https://127.0.0.1:3443/" + path)!)
+        request.httpMethod = method; request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        if let token { request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization") }
+        if method != "GET" { request.httpBody = try JSONEncoder().encode(body) }
+        let (data, response) = try await URLSession.shared.data(for: request)
+        XCTAssertEqual((response as? HTTPURLResponse)?.statusCode, 200)
+        return try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+    }
+}

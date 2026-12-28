@@ -1,0 +1,10 @@
+<view class="page">
+  <view class="title">绑定邮箱</view>
+  <view class="hint">邮箱绑定当前微信账号后，可在 iOS 客户端登录同一空间。</view>
+  <view wx:if="{{boundEmail}}" class="hint">当前绑定：{{boundEmail}}。更换邮箱需要重新验证。</view>
+  <input type="text" value="{{email}}" bindinput="onEmail" placeholder="邮箱地址" maxlength="254" disabled="{{busy}}" />
+  <input type="number" value="{{code}}" bindinput="onCode" placeholder="6 位数字验证码" maxlength="6" disabled="{{busy}}" />
+  <button bindtap="onSend" disabled="{{busy || remaining > 0}}">{{remaining > 0 ? remaining + ' 秒后可重发' : '发送验证码'}}</button>
+  <button bindtap="onBind" loading="{{busy}}" disabled="{{busy}}">验证并绑定</button>
+  <view wx:if="{{message}}" class="hint" aria-role="alert">{{message}}</view>
+</view>
