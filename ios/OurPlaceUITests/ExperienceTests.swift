@@ -4,7 +4,11 @@ import XCTest
     func testAccountSpacesAndCoupleExperience() async throws {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments += ["-ui-testing-no-password-autofill"]
+        app.launchArguments += [
+            "-ui-testing-no-password-autofill",
+            "-AppleLanguages", "(en)",
+            "-AppleLocale", "en_US"
+        ]
         app.launch()
         XCTAssertTrue(app.buttons["auth.submit"].waitForExistence(timeout: 15))
         XCTAssertTrue(app.buttons["auth.submit"].isEnabled, "Empty form must allow a tap with an explanation")
@@ -15,7 +19,7 @@ import XCTest
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "请输入用户名")).firstMatch.exists)
         let suffix = UUID().uuidString.replacingOccurrences(of: "-", with: "").prefix(8).lowercased()
         let username = "ui_" + suffix
-        app.textFields["auth.username"].tap(); app.textFields["auth.username"].typeText(username)
+        try await enterText(username, into: app.textFields["auth.username"], app: app)
         try enterPassword("ui-test-password-long", fieldIdentifier: "auth.password", app: app)
         try enterPassword("ui-test-password-long", fieldIdentifier: "auth.confirmation", app: app)
         app.swipeUp()
@@ -28,7 +32,7 @@ import XCTest
         app.tabBars.buttons["随手记"].tap()
         screenshot("03-personal-notes", app)
         try await tapWhenReady(app.buttons["entry.add"], name: "notes-add", app: app)
-        app.textViews["entry.text"].tap(); app.textViews["entry.text"].typeText("A note worth keeping")
+        try await enterText("A note worth keeping", into: app.textViews["entry.text"], app: app)
         app.swipeUp(); app.buttons["entry.save"].tap()
         XCTAssertTrue(app.staticTexts["A note worth keeping"].waitForExistence(timeout: 10))
         app.staticTexts["A note worth keeping"].tap()
@@ -68,7 +72,7 @@ import XCTest
         screenshot("07-couple-records", app)
         app.tabBars.buttons["共同待办"].tap()
         try await tapWhenReady(app.buttons["entry.add"], name: "couple-todos-add", app: app)
-        app.textViews["entry.text"].tap(); app.textViews["entry.text"].typeText("Walk together under the sky")
+        try await enterText("Walk together under the sky", into: app.textViews["entry.text"], app: app)
         app.swipeUp(); app.buttons["entry.save"].tap()
         XCTAssertTrue(app.staticTexts["Walk together under the sky"].waitForExistence(timeout: 10))
         screenshot("08-couple-todos", app)
@@ -81,7 +85,7 @@ import XCTest
         XCTAssertTrue(app.buttons["标为未完成"].waitForExistence(timeout: 5), "Couple detail must survive space switching")
         app.tabBars.buttons["纪念日"].tap()
         try await tapWhenReady(app.buttons["entry.add"], name: "anniversaries-add", app: app)
-        app.textViews["entry.text"].tap(); app.textViews["entry.text"].typeText("Our first UI journey")
+        try await enterText("Our first UI journey", into: app.textViews["entry.text"], app: app)
         app.swipeUp(); app.buttons["entry.save"].tap()
         XCTAssertTrue(app.staticTexts["Our first UI journey"].waitForExistence(timeout: 10))
         screenshot("09-couple-anniversaries", app)
@@ -121,7 +125,7 @@ import XCTest
         screenshot("08-login", app)
         XCTAssertTrue(app.buttons["auth.submit"].isEnabled)
         XCTAssertFalse(app.secureTextFields["auth.confirmation"].exists)
-        app.textFields["auth.username"].tap(); app.textFields["auth.username"].typeText(username)
+        try await enterText(username, into: app.textFields["auth.username"], app: app)
         try enterPassword("ui-test-password-long", fieldIdentifier: "auth.password", app: app)
         app.swipeUp(); app.buttons["auth.submit"].tap()
         XCTAssertTrue(app.tabBars.buttons["待办"].waitForExistence(timeout: 20), "Existing account must log in again after logout")
@@ -154,13 +158,13 @@ import XCTest
         try selectLibrary(app)
         app.buttons["feature.inventory"].tap()
         try await tapWhenReady(app.buttons["module.add"], name: "inventory-add", app: app)
-        app.textFields["module.name"].tap(); app.textFields["module.name"].typeText("Blue sweater")
-        app.textFields["module.location"].tap(); app.textFields["module.location"].typeText("Bedroom / Wardrobe / Drawer 2")
+        try await enterText("Blue sweater", into: app.textFields["module.name"], app: app)
+        try await enterText("Bedroom / Wardrobe / Drawer 2", into: app.textFields["module.location"], app: app)
         app.buttons["module.save"].tap()
         XCTAssertTrue(app.staticTexts["Blue sweater"].waitForExistence(timeout: 10))
         app.buttons["module.filter"].tap()
-        app.textFields["filter.keyword"].tap(); app.textFields["filter.keyword"].typeText("sweater")
-        app.textFields["filter.location"].tap(); app.textFields["filter.location"].typeText("Wardrobe")
+        try await enterText("sweater", into: app.textFields["filter.keyword"], app: app)
+        try await enterText("Wardrobe", into: app.textFields["filter.location"], app: app)
         app.buttons["filter.apply"].tap()
         XCTAssertTrue(app.staticTexts["Blue sweater"].waitForExistence(timeout: 10))
         app.buttons["module.filter"].tap()
@@ -193,14 +197,14 @@ import XCTest
         XCTAssertFalse(app.buttons["feature.periods"].exists)
         app.buttons["feature.memories"].tap()
         try await tapWhenReady(app.buttons["module.add"], name: "memories-add", app: app)
-        app.textFields["module.name"].tap(); app.textFields["module.name"].typeText("A photo together")
-        app.textFields["module.location"].tap(); app.textFields["module.location"].typeText("Shanghai Park")
+        try await enterText("A photo together", into: app.textFields["module.name"], app: app)
+        try await enterText("Shanghai Park", into: app.textFields["module.location"], app: app)
         app.buttons["module.photo"].tap()
         try pickPhoto(app)
         app.buttons["module.save"].tap()
         try requireRecord("A photo together", app: app)
         app.buttons["module.filter"].tap()
-        app.textFields["filter.location"].tap(); app.textFields["filter.location"].typeText("Shanghai")
+        try await enterText("Shanghai", into: app.textFields["filter.location"], app: app)
         let dateFilter = app.switches["filter.dates"]
         let nativeDateFilter = dateFilter.switches.firstMatch
         (nativeDateFilter.exists ? nativeDateFilter : dateFilter).tap()
@@ -221,8 +225,8 @@ import XCTest
         app.navigationBars.buttons.firstMatch.tap()
         app.buttons["feature.meals"].tap()
         try await tapWhenReady(app.buttons["module.add"], name: "meals-add", app: app)
-        app.textFields["module.name"].tap(); app.textFields["module.name"].typeText("Noodles")
-        app.textFields["module.location"].tap(); app.textFields["module.location"].typeText("Corner restaurant")
+        try await enterText("Noodles", into: app.textFields["module.name"], app: app)
+        try await enterText("Corner restaurant", into: app.textFields["module.location"], app: app)
         app.buttons["module.photo"].tap(); try pickPhoto(app)
         app.buttons["module.save"].tap()
         try requireRecord("Noodles", app: app)
@@ -281,6 +285,53 @@ import XCTest
         XCTAssertNotEqual(value, original)
         XCTAssertTrue(value.contains(original) && value.contains("updated"))
         return value
+    }
+    private func enterText(_ text: String, into field: XCUIElement, app: XCUIApplication, timeout: TimeInterval = 20) async throws {
+        field.tap()
+        _ = app.keyboards.firstMatch.waitForExistence(timeout: 8)
+        for attempt in 0..<4 {
+            let current = (field.value as? String) ?? ""
+            let remaining: String
+            if attempt == 0 {
+                remaining = text
+            } else {
+                if current == text { return }
+                guard text.hasPrefix(current) else {
+                    recordTextInputFailure(field: field, text: text, app: app)
+                    XCTFail("Text field changed unexpectedly before input completed")
+                    throw InputFailure.incompleteSecureInput
+                }
+                remaining = String(text.dropFirst(current.count))
+                if remaining.isEmpty { return }
+                if !app.keyboards.firstMatch.exists {
+                    field.tap()
+                    _ = app.keyboards.firstMatch.waitForExistence(timeout: 8)
+                }
+            }
+            field.typeText(remaining)
+            let exact = XCTNSPredicateExpectation(
+                predicate: NSPredicate(format: "value == %@", text),
+                object: field
+            )
+            if await XCTWaiter.fulfillment(of: [exact], timeout: timeout) == .completed {
+                return
+            }
+        }
+        recordTextInputFailure(field: field, text: text, app: app)
+        XCTFail("Text field did not receive the complete expected input after retrying")
+        throw InputFailure.incompleteSecureInput
+    }
+    private func recordTextInputFailure(field: XCUIElement, text: String, app: XCUIApplication) {
+        let actual = (field.value as? String) ?? "<nil>"
+        screenshot("text-input-incomplete", app)
+        let hierarchy = XCTAttachment(string: app.debugDescription)
+        hierarchy.name = "text-input-incomplete-hierarchy"
+        hierarchy.lifetime = .keepAlways
+        add(hierarchy)
+        let evidence = XCTAttachment(string: "expected=\(text.debugDescription)\nactual=\(actual.debugDescription)")
+        evidence.name = "text-input-incomplete-values"
+        evidence.lifetime = .keepAlways
+        add(evidence)
     }
     private func setPlugin(_ id: String, enabled: Bool, app: XCUIApplication) async throws {
         let row = app.switches["plugin." + id]
