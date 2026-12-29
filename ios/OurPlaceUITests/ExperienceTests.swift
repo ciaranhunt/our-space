@@ -37,9 +37,7 @@ import XCTest
         XCTAssertFalse(app.buttons["space.menu"].exists && app.buttons["space.menu"].isHittable, "Editing must block space switching")
         XCTAssertFalse(app.tabBars.buttons["日期计算"].exists && app.tabBars.buttons["日期计算"].isHittable, "Editing must block tab switching")
         app.textViews["entry.text"].tap(); app.textViews["entry.text"].typeText(" updated")
-        let editedNote = try XCTUnwrap(app.textViews["entry.text"].value as? String).trimmingCharacters(in: .whitespacesAndNewlines)
-        XCTAssertNotEqual(editedNote, "A note worth keeping")
-        XCTAssertTrue(editedNote.contains("A note worth keeping") && editedNote.contains("updated"))
+        let editedNote = try await editedValue(app.textViews["entry.text"], original: "A note worth keeping", app: app)
         app.swipeUp(); app.buttons["entry.save"].tap()
         XCTAssertTrue(app.staticTexts[editedNote].waitForExistence(timeout: 10))
         screenshot("03b-personal-note-edited", app)
@@ -170,8 +168,7 @@ import XCTest
         app.staticTexts["Blue sweater"].tap()
         app.buttons["module.edit"].tap()
         app.textFields["module.name"].tap(); app.textFields["module.name"].typeText(" updated")
-        let editedInventory = try XCTUnwrap(app.textFields["module.name"].value as? String)
-        XCTAssertTrue(editedInventory.contains("Blue sweater") && editedInventory.contains("updated"))
+        let editedInventory = try await editedValue(app.textFields["module.name"], original: "Blue sweater", app: app)
         app.buttons["module.save"].tap()
         XCTAssertTrue(app.staticTexts[editedInventory].waitForExistence(timeout: 10))
         try selectLibrary(app)
@@ -216,8 +213,7 @@ import XCTest
         screenshot("15-photo-upload-detail", app)
         app.buttons["module.edit"].tap()
         app.textFields["module.name"].tap(); app.textFields["module.name"].typeText(" updated")
-        let editedMemory = try XCTUnwrap(app.textFields["module.name"].value as? String)
-        XCTAssertTrue(editedMemory.contains("A photo together") && editedMemory.contains("updated"))
+        let editedMemory = try await editedValue(app.textFields["module.name"], original: "A photo together", app: app)
         app.buttons["module.save"].tap()
         XCTAssertTrue(app.staticTexts[editedMemory].waitForExistence(timeout: 10))
         app.buttons["module.delete"].tap(); app.alerts.buttons.matching(identifier: "module.delete.confirm").firstMatch.tap()
@@ -232,8 +228,7 @@ import XCTest
         try requireRecord("Noodles", app: app)
         app.staticTexts["Noodles"].tap(); app.buttons["module.edit"].tap()
         app.textFields["module.name"].tap(); app.textFields["module.name"].typeText(" updated")
-        let editedMeal = try XCTUnwrap(app.textFields["module.name"].value as? String)
-        XCTAssertTrue(editedMeal.contains("Noodles") && editedMeal.contains("updated"))
+        let editedMeal = try await editedValue(app.textFields["module.name"], original: "Noodles", app: app)
         app.buttons["module.save"].tap()
         XCTAssertTrue(app.staticTexts[editedMeal].waitForExistence(timeout: 10))
         try await requireLoadedPhoto(app)
@@ -267,6 +262,25 @@ import XCTest
             XCTFail("The real media upload and record save must complete before continuing")
             throw InputFailure.incompleteSecureInput
         }
+    }
+    private func editedValue(_ field: XCUIElement, original: String, app: XCUIApplication) async throws -> String {
+        let changed = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "value CONTAINS %@ AND value CONTAINS %@", original, "updated"),
+            object: field
+        )
+        guard await XCTWaiter.fulfillment(of: [changed], timeout: 20) == .completed else {
+            screenshot("edit-value-not-updated", app)
+            let hierarchy = XCTAttachment(string: app.debugDescription)
+            hierarchy.name = "edit-value-hierarchy"
+            hierarchy.lifetime = .keepAlways
+            add(hierarchy)
+            XCTFail("Edited field must include the original text and update before saving")
+            throw InputFailure.incompleteSecureInput
+        }
+        let value = try XCTUnwrap(field.value as? String).trimmingCharacters(in: .whitespacesAndNewlines)
+        XCTAssertNotEqual(value, original)
+        XCTAssertTrue(value.contains(original) && value.contains("updated"))
+        return value
     }
     private func setPlugin(_ id: String, enabled: Bool, app: XCUIApplication) async throws {
         let row = app.switches["plugin." + id]
