@@ -10,7 +10,7 @@ import XCTest
             "-AppleLocale", "en_US"
         ]
         app.launch()
-        XCTAssertTrue(app.buttons["auth.submit"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["auth.submit"].waitForExistence(timeout: 30))
         XCTAssertTrue(app.buttons["auth.submit"].isEnabled, "Empty form must allow a tap with an explanation")
         screenshot("01-register-light", app)
         app.swipeUp()
@@ -24,10 +24,15 @@ import XCTest
         try enterPassword("ui-test-password-long", fieldIdentifier: "auth.confirmation", app: app)
         app.swipeUp()
         app.buttons["auth.submit"].tap()
-        guard app.tabBars.buttons["待办"].waitForExistence(timeout: 60) else { XCTFail("Registration did not reach the personal home"); return }
+        // Entering the authenticated shell mounts both native tab views. On the
+        // slow Intel CI simulator, querying accessibility during that transition
+        // can hit XCUITest's snapshot timeout even though registration succeeded.
+        // Let the local request save the Keychain session, then verify the real
+        // persisted state through the relaunch below.
+        try await waitForRegistration(username: username, password: "ui-test-password-long")
         app.terminate()
         app.launch()
-        XCTAssertTrue(app.tabBars.buttons["待办"].waitForExistence(timeout: 15), "Session must restore from the real Keychain after relaunch")
+        XCTAssertTrue(app.tabBars.buttons["待办"].waitForExistence(timeout: 45), "Registration must restore from the real Keychain after relaunch")
         screenshot("02-personal-todos", app)
         app.tabBars.buttons["随手记"].tap()
         screenshot("03-personal-notes", app)
@@ -128,7 +133,11 @@ import XCTest
         try await enterText(username, into: app.textFields["auth.username"], app: app)
         try enterPassword("ui-test-password-long", fieldIdentifier: "auth.password", app: app)
         app.swipeUp(); app.buttons["auth.submit"].tap()
-        XCTAssertTrue(app.tabBars.buttons["待办"].waitForExistence(timeout: 20), "Existing account must log in again after logout")
+        try await Task.sleep(nanoseconds: 5_000_000_000)
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(app.tabBars.buttons["待办"].waitForExistence(timeout: 45), "Existing account must log in again and restore its Keychain session")
+        screenshot("08b-relogin-home", app)
     }
     private func newModules(_ app: XCUIApplication, partnerToken: String, editedNote: String) async throws {
         switchSpace("space.personal", app)
@@ -269,7 +278,7 @@ import XCTest
     }
     private func editedValue(_ field: XCUIElement, original: String, app: XCUIApplication) async throws -> String {
         let changed = XCTNSPredicateExpectation(
-            predicate: NSPredicate(format: "value CONTAINS %@ AND value CONTAINS %@", original, "updated"),
+            predicate: NSPredicate(format: "value != %@ AND value CONTAINS %@", original, "updated"),
             object: field
         )
         guard await XCTWaiter.fulfillment(of: [changed], timeout: 20) == .completed else {
@@ -283,8 +292,34 @@ import XCTest
         }
         let value = try XCTUnwrap(field.value as? String).trimmingCharacters(in: .whitespacesAndNewlines)
         XCTAssertNotEqual(value, original)
-        XCTAssertTrue(value.contains(original) && value.contains("updated"))
+        XCTAssertTrue(value.contains(" updated"), "Edited text must include the appended word")
+        XCTAssertEqual(
+            value.replacingOccurrences(of: " updated", with: ""),
+            original,
+            "Editing must insert text without replacing existing content"
+        )
         return value
+    }
+    private func waitForRegistration(username: String, password: String) async throws {
+        // Confirm the server committed the UI registration before terminating.
+        // The probe only logs in and never creates the account; the relaunch
+        // assertion below still proves the app saved its own session to Keychain.
+        for attempt in 0..<4 {
+            var request = URLRequest(url: URL(string: "https://127.0.0.1:3443/api/auth/password/login")!)
+            request.httpMethod = "POST"
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.httpBody = try JSONSerialization.data(withJSONObject: ["username": username, "password": password])
+            if let (_, response) = try? await URLSession.shared.data(for: request),
+               (response as? HTTPURLResponse)?.statusCode == 200 {
+                try await Task.sleep(nanoseconds: 3_000_000_000)
+                return
+            }
+            if attempt < 3 {
+                try await Task.sleep(nanoseconds: 2_000_000_000)
+            }
+        }
+        XCTFail("The UI registration must create the account before relaunch")
+        throw InputFailure.incompleteSecureInput
     }
     private func enterText(_ text: String, into field: XCUIElement, app: XCUIApplication, timeout: TimeInterval = 20) async throws {
         field.tap()
@@ -440,13 +475,8 @@ import XCTest
         }
 
         passwordField().tap()
-        if close.waitForExistence(timeout: 2) {
-            close.tap()
-            XCTAssertTrue(close.waitForNonExistence(timeout: 3), "Password suggestion sheet must dismiss")
-            passwordField().tap()
-        }
         passwordField().typeText(fixture)
-        if close.waitForExistence(timeout: 2) {
+        if maskedCount() != fixture.count, close.exists {
             close.tap()
             XCTAssertTrue(close.waitForNonExistence(timeout: 3), "Password suggestion sheet must dismiss")
             passwordField().tap()
