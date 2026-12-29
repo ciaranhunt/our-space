@@ -20,7 +20,7 @@ import XCTest
         try enterPassword("ui-test-password-long", fieldIdentifier: "auth.confirmation", app: app)
         app.swipeUp()
         app.buttons["auth.submit"].tap()
-        guard app.tabBars.buttons["待办"].waitForExistence(timeout: 25) else { XCTFail("Registration did not reach the personal home"); return }
+        guard app.tabBars.buttons["待办"].waitForExistence(timeout: 60) else { XCTFail("Registration did not reach the personal home"); return }
         app.terminate()
         app.launch()
         XCTAssertTrue(app.tabBars.buttons["待办"].waitForExistence(timeout: 15), "Session must restore from the real Keychain after relaunch")

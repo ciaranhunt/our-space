@@ -43,7 +43,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         opener = urllib.request.build_opener(
             urllib.request.ProxyHandler({}), NoRedirect())
         try:
-            response = opener.open(request, timeout=30)
+            response = opener.open(request, timeout=60)
         except urllib.error.HTTPError as error:
             response = error
         with response:

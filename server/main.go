@@ -47,7 +47,7 @@ func main() {
 	if config.Email.Secret != "" {
 		api.email = newEmailAuth(api.service, config.Email.Secret, SMTPSender{config.Email})
 	}
-	server := &http.Server{Addr: config.Host + ":" + strconv.Itoa(config.Port), Handler: api, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 15 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16 * 1024}
+	server := &http.Server{Addr: config.Host + ":" + strconv.Itoa(config.Port), Handler: api, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 60 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16 * 1024}
 	go func() {
 		log.Printf("API listening on %s", server.Addr)
 		if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {

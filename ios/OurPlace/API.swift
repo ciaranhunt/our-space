@@ -113,7 +113,7 @@ struct APIClient {
                  token: String? = nil, payload: Data? = nil) async throws -> APIResponse {
         var request = URLRequest(url: path.isEmpty ? base : base.appendingPathComponent(path))
         request.httpMethod = method
-        request.timeoutInterval = 20
+        request.timeoutInterval = 45
         request.cachePolicy = .reloadIgnoringLocalCacheData
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
