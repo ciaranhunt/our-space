@@ -25,6 +25,7 @@ struct APIResponse: Decodable {
     let entry: ModuleItem?
     let mediaId: String?
     let plugins: [PluginPreference]?
+    let scope: String?
     let preferenceVersion: Int64?
     let gender: String?
     let cycleDays: Int?

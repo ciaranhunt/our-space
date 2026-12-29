@@ -243,6 +243,13 @@ final class PluginCycleTests: XCTestCase {
         store.preferences[0].enabled = false
         XCTAssertFalse(store.features(gender: "female").contains { $0.id == "todos" })
         XCTAssertEqual(SpaceFeature.couple.count, 6)
+        let couple = PluginStore(scope: .couple)
+        XCTAssertEqual(couple.features(gender: "unspecified").map(\.id), ["records", "todos", "anniversaries", "moods", "memories", "meals"])
+        XCTAssertEqual(Array(couple.features(gender: "unspecified").prefix(couple.scope.tabLimit)).map(\.id), ["records", "todos", "anniversaries", "moods"])
+        couple.preferences.swapAt(0, 4)
+        couple.preferences[4].enabled = false
+        XCTAssertEqual(couple.features(gender: "unspecified").map(\.id), ["memories", "todos", "anniversaries", "moods", "meals"])
+        XCTAssertEqual(Set(store.features(gender: "female").map(\.id)), ["notes", "dates", "inventory", "periods"])
     }
 }
 

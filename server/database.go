@@ -52,11 +52,14 @@ func migrate(db *sql.DB) error {
 	if err := tx.QueryRow("PRAGMA user_version").Scan(&version); err != nil {
 		return err
 	}
-	if version > 8 {
+	if version > 9 {
 		return fmt.Errorf("database schema is newer than this server")
 	}
-	if version == 8 {
+	if version == 9 {
 		return tx.Commit()
+	}
+	if version == 8 {
+		return migratePluginPreferences(tx)
 	}
 	if version == 0 {
 		_, err := tx.Exec(`
@@ -118,6 +121,20 @@ CREATE INDEX IF NOT EXISTS module_page ON module_entries(space_id,kind,id DESC);
 CREATE TABLE IF NOT EXISTS cycle_settings(user_id TEXT PRIMARY KEY REFERENCES users(id),days INTEGER NOT NULL DEFAULT 28,version INTEGER NOT NULL DEFAULT 1);
 CREATE TABLE IF NOT EXISTS media(id TEXT PRIMARY KEY,owner_id TEXT NOT NULL REFERENCES users(id),space_id TEXT NOT NULL REFERENCES spaces(id),kind TEXT NOT NULL,key TEXT NOT NULL,digest TEXT NOT NULL,state TEXT NOT NULL CHECK(state IN ('pending','attached','garbage')),entry_id INTEGER REFERENCES module_entries(id) ON DELETE SET NULL,created_at INTEGER NOT NULL,UNIQUE(owner_id,key));
 PRAGMA user_version=8;`); err != nil {
+		return err
+	}
+	return migratePluginPreferences(tx)
+}
+
+func migratePluginPreferences(tx *sql.Tx) error {
+	// Preserve every existing v8 personal preference and its optimistic-lock version.
+	if _, err := tx.Exec(`
+CREATE TABLE plugin_preferences_v9(user_id TEXT NOT NULL REFERENCES users(id),scope TEXT NOT NULL CHECK(scope IN ('personal','couple')),data TEXT NOT NULL,version INTEGER NOT NULL DEFAULT 1,PRIMARY KEY(user_id,scope));
+INSERT INTO plugin_preferences_v9(user_id,scope,data,version)
+SELECT user_id,'personal',data,version FROM plugin_preferences;
+DROP TABLE plugin_preferences;
+ALTER TABLE plugin_preferences_v9 RENAME TO plugin_preferences;
+PRAGMA user_version=9;`); err != nil {
 		return err
 	}
 	rows, err := tx.Query("PRAGMA foreign_key_check")

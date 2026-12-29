@@ -8,11 +8,33 @@ enum PlaceStyle {
     static let surface = Color(uiColor: .secondarySystemGroupedBackground)
 }
 struct PlaceBackdrop: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    var space: PlaceSpace? = nil
     var body: some View {
         ZStack(alignment: .topLeading) {
             PlaceStyle.background
-            LinearGradient(colors: [PlaceStyle.rose.opacity(0.12), PlaceStyle.sage.opacity(0.04), .clear], startPoint: .topLeading, endPoint: .bottomTrailing).frame(height: 440)
+            LinearGradient(colors: gradient, startPoint: .topLeading, endPoint: .bottomTrailing).frame(height: 480)
+            Circle().fill(primaryOrb).frame(width: 280, height: 280).blur(radius: 44)
+                .offset(x: space == .couple ? 190 : -80, y: space == .couple ? -50 : 40)
+            Circle().fill(secondaryOrb).frame(width: 240, height: 240).blur(radius: 52)
+                .offset(x: space == .couple ? -70 : 210, y: 150)
         }.ignoresSafeArea().accessibilityHidden(true)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.6), value: space)
+    }
+    private var gradient: [Color] {
+        if space == .couple {
+            return [Color(red: 0.86, green: 0.42, blue: 0.56).opacity(0.18), Color(red: 0.67, green: 0.48, blue: 0.88).opacity(0.08), .clear]
+        }
+        if space == .personal {
+            return [PlaceStyle.sage.opacity(0.16), Color(red: 0.92, green: 0.72, blue: 0.55).opacity(0.06), .clear]
+        }
+        return [PlaceStyle.rose.opacity(0.12), PlaceStyle.sage.opacity(0.04), .clear]
+    }
+    private var primaryOrb: Color {
+        space == .couple ? PlaceStyle.rose.opacity(0.12) : PlaceStyle.sage.opacity(0.11)
+    }
+    private var secondaryOrb: Color {
+        space == .couple ? Color(red: 0.72, green: 0.48, blue: 0.88).opacity(0.09) : Color(red: 0.93, green: 0.72, blue: 0.52).opacity(0.08)
     }
 }
 struct PlaceCard<Content: View>: View {

@@ -47,7 +47,7 @@ for target, files, product, product_type in [('app', app_files, 'appProduct', 'c
     add(target + ':frameworks', obj(isa='PBXFrameworksBuildPhase', buildActionMask='2147483647', files='()', runOnlyForDeploymentPostprocessing='0'))
     add(target + ':resources', obj(isa='PBXResourcesBuildPhase', buildActionMask='2147483647', files=array([ref('assets:build')] if target == 'app' else []), runOnlyForDeploymentPostprocessing='0'))
     for mode in ['Debug', 'Release']:
-        settings = dict(PRODUCT_NAME='$(TARGET_NAME)', PRODUCT_BUNDLE_IDENTIFIER='local.ourplace.app' + ('.tests' if target == 'tests' else '.uitests' if target == 'ui' else ''), SWIFT_VERSION='5.0', IPHONEOS_DEPLOYMENT_TARGET='17.0', TARGETED_DEVICE_FAMILY='1,2', GENERATE_INFOPLIST_FILE='YES', CODE_SIGN_STYLE='Automatic', CURRENT_PROJECT_VERSION='1', MARKETING_VERSION='2.2.0', SWIFT_OPTIMIZATION_LEVEL='-Onone' if mode == 'Debug' else '-O')
+        settings = dict(PRODUCT_NAME='$(TARGET_NAME)', PRODUCT_BUNDLE_IDENTIFIER='local.ourplace.app' + ('.tests' if target == 'tests' else '.uitests' if target == 'ui' else ''), SWIFT_VERSION='5.0', IPHONEOS_DEPLOYMENT_TARGET='17.0', TARGETED_DEVICE_FAMILY='1,2', GENERATE_INFOPLIST_FILE='YES', CODE_SIGN_STYLE='Automatic', CURRENT_PROJECT_VERSION='1', MARKETING_VERSION='2.3.0', SWIFT_OPTIMIZATION_LEVEL='-Onone' if mode == 'Debug' else '-O')
         if target == 'app':
             # Simulator-only identity for Security.framework. Device signing remains
             # controlled by unsigned.sh / the user's actual provisioning profile.

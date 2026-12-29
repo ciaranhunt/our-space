@@ -1,6 +1,6 @@
 # 我们的空间
 
-原生 SwiftUI iOS 客户端与微信小程序，共用 Go HTTP API + SQLite。支持用户名密码、微信与邮箱身份、双人邀请、情侣日常文字记录、个人待办和随手记、日期计算；iOS 2.2 提供独立个人/情侣空间、原生功能标签、插件管理、家庭物品、照片回忆、美食记录和私密经期记录。业务规则见 [首版功能说明](docs/content-v1.md)、[2.0设计说明](docs/redesign-v2.md) 与 [2.2功能说明](docs/plugins-memories-plan.md)。
+原生 SwiftUI iOS 客户端与微信小程序，共用 Go HTTP API + SQLite。支持用户名密码、微信与邮箱身份、双人邀请、情侣日常文字记录、个人待办和随手记、日期计算；iOS 2.3 提供独立个人/情侣空间、原生功能标签、插件管理、家庭物品、照片回忆、美食记录和私密经期记录。业务规则见 [首版功能说明](docs/content-v1.md)、[2.0设计说明](docs/redesign-v2.md) 与 [2.2功能说明](docs/plugins-memories-plan.md)。
 
 ## 目录
 
@@ -53,6 +53,6 @@
 
 进入 `server/` 后运行 `go test ./...`。测试用模拟微信响应，不需要 AppID、AppSecret 或开发者工具。
 
-## 2.2 独立功能开发
+## 2.3 空间切换与插件管理
 
-个人内置插件启停/排序、家庭物品记录、情侣照片回忆与美食记录、本人性别标记和私密经期记录已实现。页面与隐私默认见 [实现方案](docs/plugins-memories-plan.md)，v8 API、私有媒体目录、迁移和备份见 [运维说明](docs/plugins-memories-operations.md)。启用这些功能前需部署配套的 v8 服务并完成数据库与媒体目录备份。
+顶部「自己 / 我们」直接切换空间。个人和情侣空间均可在「功能库 → 插件管理」启停及排序。个人前三项、情侣前四项显示在底栏。每个成员单独设置入口，停用保留记录。页面与隐私默认见 [实现方案](docs/plugins-memories-plan.md)，v9 API、私有媒体目录、迁移和备份见 [运维说明](docs/plugins-memories-operations.md)。启用这些功能前需部署配套的 v9 服务并完成数据库与媒体目录备份。

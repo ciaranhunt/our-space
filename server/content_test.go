@@ -167,7 +167,7 @@ func TestContentMigrationPreservesIdentityAndData(t *testing.T) {
 	}
 	var version int
 	db.QueryRow("PRAGMA user_version").Scan(&version)
-	if version != 8 {
+	if version != 9 {
 		t.Fatal(version)
 	}
 	var raw []byte

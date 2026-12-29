@@ -14,9 +14,9 @@ if codesign --verify "$APP" 2>/dev/null; then
 fi
 mkdir -p build/package/Payload
 cp -R "$APP" build/package/Payload/
-(cd build/package && ditto -c -k --keepParent Payload ../artifacts/OurPlace-2.2-plugins-memories-UNSIGNED-device.ipa)
+(cd build/package && ditto -c -k --keepParent Payload ../artifacts/OurPlace-2.3.0-UNSIGNED-device.ipa)
 cat > build/artifacts/UNSIGNED-READ-ME.txt <<'TEXT'
-OurPlace-2.2-plugins-memories-UNSIGNED-device.ipa is an UNSIGNED ARM64 device build.
+OurPlace-2.3.0-UNSIGNED-device.ipa is an UNSIGNED ARM64 device build.
 It CANNOT be installed directly on iPhone or iPad, and is NOT an Ad Hoc or App Store release.
 It must be signed with a valid Apple certificate and a matching provisioning profile
 that includes the target device before installation. See ios/README.md.

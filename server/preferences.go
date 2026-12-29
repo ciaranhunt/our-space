@@ -4,7 +4,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"net/http"
-	"strings"
 )
 
 type PluginPreference struct {
@@ -12,7 +11,17 @@ type PluginPreference struct {
 	Enabled bool   `json:"enabled"`
 }
 
-func defaultPlugins() []PluginPreference {
+func pluginScope(r *http.Request) (string, bool) {
+	scope := r.URL.Query().Get("scope")
+	if scope == "" {
+		scope = "personal"
+	}
+	return scope, scope == "personal" || scope == "couple"
+}
+func defaultPlugins(scope string) []PluginPreference {
+	if scope == "couple" {
+		return []PluginPreference{{"records", true}, {"todos", true}, {"anniversaries", true}, {"moods", true}, {"memories", true}, {"meals", true}}
+	}
 	return []PluginPreference{{"todos", true}, {"notes", true}, {"dates", true}, {"inventory", true}, {"periods", true}}
 }
 func (a *API) preferences(w http.ResponseWriter, r *http.Request) bool {
@@ -24,6 +33,15 @@ func (a *API) preferences(w http.ResponseWriter, r *http.Request) bool {
 	if !ok {
 		return true
 	}
+	scope := "personal"
+	if path == "/api/plugins" {
+		var valid bool
+		scope, valid = pluginScope(r)
+		if !valid {
+			writeError(w, apiError(400, "BAD_PLUGIN_SCOPE", "插件空间无效"))
+			return true
+		}
+	}
 	tx, err := a.db.Begin()
 	if err != nil {
 		writeError(w, err)
@@ -33,13 +51,13 @@ func (a *API) preferences(w http.ResponseWriter, r *http.Request) bool {
 	version := int64(0)
 	gender := "unspecified"
 	days := 28
-	plugins := defaultPlugins()
+	plugins := defaultPlugins(scope)
 	raw := ""
 	switch path {
 	case "/api/profile":
 		err = tx.QueryRow("SELECT gender,version FROM profiles WHERE user_id=?", user).Scan(&gender, &version)
 	case "/api/plugins":
-		err = tx.QueryRow("SELECT data,version FROM plugin_preferences WHERE user_id=?", user).Scan(&raw, &version)
+		err = tx.QueryRow("SELECT data,version FROM plugin_preferences WHERE user_id=? AND scope=?", user, scope).Scan(&raw, &version)
 		if err == nil {
 			err = json.Unmarshal([]byte(raw), &plugins)
 		}
@@ -77,9 +95,13 @@ func (a *API) preferences(w http.ResponseWriter, r *http.Request) bool {
 				return true
 			}
 			seen := map[string]bool{}
-			valid := len(in.Plugins) == len(defaultPlugins())
+			allowed := map[string]bool{}
+			for _, plugin := range defaultPlugins(scope) {
+				allowed[plugin.ID] = true
+			}
+			valid := len(in.Plugins) == len(allowed)
 			for _, p := range in.Plugins {
-				if seen[p.ID] || !strings.Contains("|todos|notes|dates|inventory|periods|", "|"+p.ID+"|") {
+				if seen[p.ID] || !allowed[p.ID] {
 					valid = false
 				}
 				seen[p.ID] = true
@@ -115,7 +137,7 @@ func (a *API) preferences(w http.ResponseWriter, r *http.Request) bool {
 			_, err = tx.Exec("INSERT INTO profiles(user_id,gender,version) VALUES(?,?,?) ON CONFLICT(user_id) DO UPDATE SET gender=excluded.gender,version=excluded.version", user, gender, version)
 		case "/api/plugins":
 			b, _ := json.Marshal(plugins)
-			_, err = tx.Exec("INSERT INTO plugin_preferences(user_id,data,version) VALUES(?,?,?) ON CONFLICT(user_id) DO UPDATE SET data=excluded.data,version=excluded.version", user, string(b), version)
+			_, err = tx.Exec("INSERT INTO plugin_preferences(user_id,scope,data,version) VALUES(?,?,?,?) ON CONFLICT(user_id,scope) DO UPDATE SET data=excluded.data,version=excluded.version", user, scope, string(b), version)
 		case "/api/cycle-settings":
 			_, err = tx.Exec("INSERT INTO cycle_settings(user_id,days,version) VALUES(?,?,?) ON CONFLICT(user_id) DO UPDATE SET days=excluded.days,version=excluded.version", user, days, version)
 		}
@@ -137,6 +159,7 @@ func (a *API) preferences(w http.ResponseWriter, r *http.Request) bool {
 		result["gender"] = gender
 	case "/api/plugins":
 		result["plugins"] = plugins
+		result["scope"] = scope
 	case "/api/cycle-settings":
 		result["cycleDays"] = days
 	}

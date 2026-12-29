@@ -1,10 +1,10 @@
-# 2.2 功能分支运维与验收边界
+# 2.3 插件与媒体运维与验收边界
 
-本说明适用于 v8 部署。设备产物名 `OurPlace-2.2-plugins-memories-UNSIGNED-device.ipa`；无签名，不代表可直接安装或已完成真机验收。
+本说明适用于 v9 部署。设备产物名 `OurPlace-2.3.0-UNSIGNED-device.ipa`；无签名，不代表可直接安装或已完成真机验收。
 
 ## API 和兼容
 
-- `GET/PUT /api/plugins`：本人完整内置注册表顺序/启停，`plugins:[{id,enabled}], version`。首次版本0，写入递增，冲突409。停用不删除任何业务行。
+- `GET/PUT /api/plugins?scope=personal|couple`：按当前账号与空间独立保存顺序/启停。省略 `scope` 默认为个人空间，兼容旧客户端。情侣配置只影响本人入口，允许配对前配置。v8 → v9 事务迁移保留原个人设置与版本号，情侣配置首次读取时使用默认顺序。提交完整列表，`plugins:[{id,enabled}], version`。首次版本0，写入递增，冲突409。停用不删除任何业务行。
 - `GET/PUT /api/profile`：仅本人 `gender:unspecified|male|female,version`。成员公开标记与名字在原 `/api/me` 的可选新增字段 `user.gender`、`user.couple.members`，旧解码器可忽略。不接受目标userId。
 - `GET/PUT /api/cycle-settings`：本人 `days:14...90,version`。不进入成员/摘要响应。
 - `GET/POST /api/modules/inventory|memories|meals|periods`；单条 `GET/PUT/DELETE /api/modules/{kind}/{id}`。响应字段 `entries/entry` 与原 `items/item` 分开。写入 `{data:{...},version}`；DELETE可只提交version。个人模块绑定个人space，情侣模块绑定当前couple；情侣双方可读，只有作者可编辑删除。
@@ -19,7 +19,7 @@
 
 文件先fsync与目录sync再登记pending，记录事务验证同作者/空间/用途且不可被多条记录复用。替换删除将旧文件标成garbage，失败不回滚已提交的业务删除，清理失败保留行供下次请求或进程启动重试；pending24小时后清理，崩溃未登记的随机JPG孤儿同样24小时宽限后清理。垃圾行作为幂等墓碑保留，防止旧请求重新创建已删除照片。启动/模块/媒体请求触发恢复，不额外安装后台服务。
 
-部署前暂停此应用写入（最好停应用服务，不能仅暂停单个客户端），以 SQLite backup API 或 `sqlite3 .backup` 做一致性副本，再复制整个媒体目录（含目录结构和元数据）并保存 SHA-256 清单与时间戳；验证备份库 `foreign_key_check`、`integrity_check` 与全部 attached 引用文件存在。复制新迁移前的 v7 库到隔离位置先做迁移测试，确认旧会话/密码身份/邀请/原内容保留。回滚必须恢复匹配版本数据库与媒体备份；v7 二进制应拒绝 v8 库，不能强改 `user_version`。日常一致性备份需同样暂停写入，避免 DB 备份之后删除文件造成缺图。恢复到隔离实例验证鉴权与媒体解码，禁止用生产登录测试。
+部署前暂停此应用写入（最好停应用服务，不能仅暂停单个客户端），以 SQLite backup API 或 `sqlite3 .backup` 做一致性副本，再复制整个媒体目录（含目录结构和元数据）并保存 SHA-256 清单与时间戳；验证备份库 `foreign_key_check`、`integrity_check` 与全部 attached 引用文件存在。复制迁移前的 v7 或 v8 库到隔离位置先做迁移测试，确认旧会话/密码身份/邀请/原内容保留。回滚必须恢复匹配版本数据库与媒体备份；旧版二进制应拒绝 v9 库，不能强改 `user_version`。日常一致性备份需同样暂停写入，避免 DB 备份之后删除文件造成缺图。恢复到隔离实例验证鉴权与媒体解码，禁止用生产登录测试。
 
 ## 私密与估算
 

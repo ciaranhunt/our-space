@@ -1,47 +1,88 @@
+import Foundation
 import SwiftUI
 
+enum PluginScope: String, Codable, CaseIterable {
+    case personal
+    case couple
+    var tabLimit: Int { self == .personal ? 3 : 4 }
+}
 struct PluginPreference: Codable, Identifiable { var id: String; var enabled: Bool }
 @MainActor final class PluginStore: ObservableObject {
-    @Published var preferences = SpaceFeature.personal.map { PluginPreference(id: $0.id, enabled: true) }
+    let scope: PluginScope
+    @Published var preferences: [PluginPreference]
     @Published var version: Int64 = 0
     @Published var error = ""
     @Published var busy = false
     @Published var loaded = false
+    init(scope: PluginScope = .personal) {
+        self.scope = scope
+        preferences = SpaceFeature.registry(for: scope).map { PluginPreference(id: $0.id, enabled: true) }
+    }
+    private var query: [URLQueryItem] { [URLQueryItem(name: "scope", value: scope.rawValue)] }
+    private func apply(_ response: APIResponse) throws {
+        guard let values = response.plugins, let revision = response.preferenceVersion,
+              (response.scope ?? "personal") == scope.rawValue, valid(values) else {
+            throw ClientError(message: "插件设置不完整或空间不匹配")
+        }
+        preferences = values
+        version = revision
+        loaded = true
+        error = ""
+    }
     func load(_ model: SpaceModel) async {
         guard !busy else { return }; busy = true; defer { busy = false }
         do {
-            let result = try await model.dataRequest("api/plugins")
-            guard let preferences = result.plugins, let version = result.preferenceVersion else { throw ClientError(message: "插件设置不完整") }
-            self.preferences = preferences; self.version = version; loaded = true; error = ""
+            let result = try await model.dataRequest("api/plugins", query: query)
+            try apply(result)
         } catch { self.error = error.localizedDescription; if (error as? ClientError)?.status == 401 { await model.logout(localOnly: true) } }
     }
     func save(_ model: SpaceModel, _ values: [PluginPreference]) async -> Bool {
         guard loaded, !busy else { return false }; busy = true; defer { busy = false }
         do {
+            guard valid(values) else { throw ClientError(message: "插件设置不完整或空间不匹配") }
             let payload = try JSONEncoder().encode(PluginUpdate(plugins: values, version: version))
-            let result = try await model.dataRequest("api/plugins", method: "PUT", payload: payload)
-            guard let preferences = result.plugins, let version = result.preferenceVersion else { throw ClientError(message: "插件设置不完整") }
-            self.preferences = preferences; self.version = version; error = ""; return true
+            let result = try await model.dataRequest("api/plugins", method: "PUT", payload: payload, query: query)
+            try apply(result)
+            return true
         } catch { self.error = error.localizedDescription; if (error as? ClientError)?.status == 401 { await model.logout(localOnly: true) }; return false }
     }
     func features(gender: String?) -> [SpaceFeature] {
-        preferences.filter { $0.enabled && ($0.id != "periods" || gender == "female") }.compactMap { preference in SpaceFeature.personal.first { $0.id == preference.id } }
+        let registry = SpaceFeature.registry(for: scope)
+        return preferences.filter { preference in
+            guard preference.enabled else { return false }
+            if scope == .personal && preference.id == "periods" && gender != "female" { return false }
+            return true
+        }.compactMap { preference in registry.first { $0.id == preference.id } }
+    }
+    private func valid(_ values: [PluginPreference]) -> Bool {
+        let expected = Set(SpaceFeature.registry(for: scope).map(\.id))
+        let actual = values.map(\.id)
+        return actual.count == expected.count && Set(actual).count == actual.count && Set(actual) == expected
     }
     private struct PluginUpdate: Encodable { let plugins: [PluginPreference]; let version: Int64 }
 }
+extension SpaceFeature {
+    static func registry(for scope: PluginScope) -> [SpaceFeature] {
+        scope == .personal ? personal : couple
+    }
+}
 struct FeatureLibrary: View {
-    let couple: Bool
     @EnvironmentObject private var model: SpaceModel
     @EnvironmentObject private var plugins: PluginStore
-    private var features: [SpaceFeature] { couple ? SpaceFeature.couple : plugins.features(gender: model.user?.gender) }
+    private var couple: Bool { plugins.scope == .couple }
+    private var features: [SpaceFeature] { plugins.features(gender: model.user?.gender) }
     var body: some View {
         List {
+            if couple && model.user?.couple.isPaired != true {
+                NavigationLink { InvitationPage() } label: { Label("连接另一半", systemImage: "link") }
+                    .accessibilityIdentifier("library.invite")
+            }
             if couple, let members = model.user?.couple.members, !members.isEmpty {
                 Section("情侣成员") {
                     ForEach(members) { member in LabeledContent(member.name + (member.id == model.user?.id ? "（我）" : ""), value: MemberProfilePage.label(member.gender)) }
                 }
             }
-            Section(couple ? "两个人的日常" : "我的插件") {
+            Section(couple ? "情侣空间插件" : "我的插件") {
                 ForEach(features) { feature in
                     NavigationLink { FeaturePage(feature: feature, couple: couple) } label: {
                         Label { VStack(alignment: .leading, spacing: 4) { Text(feature.title); Text(feature.detail).font(.caption).foregroundStyle(.secondary) } } icon: { Image(systemName: feature.symbol) }
@@ -49,12 +90,11 @@ struct FeatureLibrary: View {
                 }
                 if features.isEmpty { Text("还没有启用插件，前往插件管理选择。") }
             }
-            if !couple {
-                Section { NavigationLink { PluginManagement() } label: { Label("插件管理", systemImage: "slider.horizontal.3") }.accessibilityIdentifier("plugins.manage")
-                    Text("停用只隐藏入口，保留全部数据。前三项作为常用标签，其余在功能库打开。").font(.caption).foregroundStyle(.secondary)
-                }
-                StatusNotice(message: plugins.error)
+            Section {
+                NavigationLink { PluginManagement() } label: { Label("插件管理", systemImage: "slider.horizontal.3") }.accessibilityIdentifier("plugins.manage")
+                Text(couple ? "仅调整我的入口，伴侣的布局和两人的记录不受影响。前四个启用项显示在底栏。" : "停用只隐藏入口，保留全部数据。前三项作为常用标签，其余在功能库打开。").font(.caption).foregroundStyle(.secondary)
             }
+            StatusNotice(message: plugins.error)
             Section {
                 NavigationLink { MemberProfilePage() } label: { Label(couple ? "我们的成员资料" : "我的成员标记", systemImage: "person.2") }.accessibilityIdentifier("profile.open")
             }
@@ -66,20 +106,30 @@ struct PluginManagement: View {
     @EnvironmentObject private var plugins: PluginStore
     @Environment(\.dismiss) private var dismiss
     @State private var draft: [PluginPreference] = []
+    private var isCouple: Bool { plugins.scope == .couple }
+    private var registry: [SpaceFeature] { SpaceFeature.registry(for: plugins.scope) }
     var body: some View {
         List {
             Section {
                 ForEach($draft) { $preference in
-                    Toggle(isOn: $preference.enabled) { Text(SpaceFeature.personal.first { $0.id == preference.id }?.title ?? preference.id) }
+                    Toggle(isOn: $preference.enabled) { Text(registry.first { $0.id == preference.id }?.title ?? preference.id) }
                         .accessibilityIdentifier("plugin." + preference.id)
                 }.onMove { draft.move(fromOffsets: $0, toOffset: $1) }
-            } footer: { Text("拖动调整顺序。停用不会删除数据。经期入口在本人标记为女生时显示，历史始终私有。") }
+                .disabled(plugins.busy || !plugins.loaded)
+            } header: { Text(isCouple ? "情侣空间插件" : "个人空间插件") } footer: {
+                Text(isCouple ? "点「编辑」拖动排序。停用只隐藏我的入口，保留两人的记录。前四个启用项显示在底栏。" : "点「编辑」拖动排序。停用不会删除数据。前三个启用项显示在底栏。经期入口在本人标记为女生时显示，历史始终私有。")
+            }
             StatusNotice(message: plugins.error)
             Button("重新载入设置") { Task { await plugins.load(model); draft = plugins.preferences } }.disabled(plugins.busy)
         }.navigationTitle("插件管理").toolbar {
             EditButton()
             Button("保存") { Task { if await plugins.save(model, draft) { dismiss() } } }.disabled(!plugins.loaded || plugins.busy).accessibilityIdentifier("plugins.save")
-        }.task { await plugins.load(model); draft = plugins.preferences }
+        }.task {
+            if !plugins.loaded { await plugins.load(model) }
+            draft = plugins.preferences
+        }.onChange(of: plugins.loaded) { loaded in
+            if loaded { draft = plugins.preferences }
+        }
     }
 }
 struct FeaturePage: View {

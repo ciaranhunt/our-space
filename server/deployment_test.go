@@ -162,8 +162,8 @@ func TestDeploymentBackupHTTPIntegration(t *testing.T) {
 	}
 	var version int
 	db.QueryRow("PRAGMA user_version").Scan(&version)
-	if version != 7 {
+	if version != 9 {
 		t.Fatal(version)
 	}
-	t.Log("Actual backup copy migrated to v7; real loopback HTTP used with fake WeChat exchanger only, not production authentication")
+	t.Log("Actual backup copy migrated to v9; real loopback HTTP used with fake WeChat exchanger only, not production authentication")
 }

@@ -151,7 +151,7 @@ func TestPluginAndProfileOwnershipAndPersistence(t *testing.T) {
 	if s != 200 || out["preferenceVersion"].(float64) != 0 {
 		t.Fatal(s, out)
 	}
-	prefs := defaultPlugins()
+	prefs := defaultPlugins("personal")
 	prefs[0].Enabled = false
 	prefs[0], prefs[3] = prefs[3], prefs[0]
 	s, out = call(t, a, "PUT", "/api/plugins", x, map[string]interface{}{"plugins": prefs, "version": 0})
@@ -170,6 +170,42 @@ func TestPluginAndProfileOwnershipAndPersistence(t *testing.T) {
 	_, out = call(t, a, "GET", "/api/plugins", y, nil)
 	if out["preferenceVersion"].(float64) != 0 {
 		t.Fatal("prefs leak")
+	}
+	couplePrefs := defaultPlugins("couple")
+	couplePrefs[0].Enabled = false
+	couplePrefs[1], couplePrefs[4] = couplePrefs[4], couplePrefs[1]
+	s, out = call(t, a, "GET", "/api/plugins?scope=couple", x, nil)
+	if s != 200 || out["preferenceVersion"].(float64) != 0 || out["scope"] != "couple" || len(out["plugins"].([]interface{})) != 6 || out["plugins"].([]interface{})[0].(map[string]interface{})["id"] != "records" {
+		t.Fatal("couple defaults", s, out)
+	}
+	s, out = call(t, a, "PUT", "/api/plugins?scope=couple", x, map[string]interface{}{"plugins": couplePrefs, "version": 0})
+	if s != 200 || out["preferenceVersion"].(float64) != 1 {
+		t.Fatal("couple save", s, out)
+	}
+	s, _ = call(t, a, "PUT", "/api/plugins?scope=couple", x, map[string]interface{}{"plugins": couplePrefs, "version": 0})
+	if s != 409 {
+		t.Fatal("couple stale version", s)
+	}
+	s, out = call(t, a, "PUT", "/api/plugins?scope=couple", x, map[string]interface{}{"plugins": prefs, "version": 1})
+	if s != 400 {
+		t.Fatal("cross-space plugins must be rejected", s, out)
+	}
+	s, _ = call(t, a, "GET", "/api/plugins?scope=unknown", x, nil)
+	if s != 400 {
+		t.Fatal("unknown plugin scope", s)
+	}
+	b = NewAPI(db, a.exchanger)
+	s, out = call(t, b, "GET", "/api/plugins?scope=couple", x, nil)
+	if s != 200 || out["preferenceVersion"].(float64) != 1 || out["plugins"].([]interface{})[0].(map[string]interface{})["id"] != "records" || out["plugins"].([]interface{})[0].(map[string]interface{})["enabled"] != false || out["plugins"].([]interface{})[1].(map[string]interface{})["id"] != "memories" {
+		t.Fatal("couple restart persistence", s, out)
+	}
+	s, out = call(t, b, "GET", "/api/plugins", x, nil)
+	if s != 200 || out["preferenceVersion"].(float64) != 1 || out["plugins"].([]interface{})[0].(map[string]interface{})["id"] != "inventory" {
+		t.Fatal("personal persistence changed by couple prefs", s, out)
+	}
+	_, out = call(t, b, "GET", "/api/plugins?scope=couple", y, nil)
+	if out["preferenceVersion"].(float64) != 0 {
+		t.Fatal("couple prefs leak")
 	}
 	s, _ = call(t, a, "PUT", "/api/profile", x, map[string]interface{}{"gender": "female", "version": 0, "userId": "another"})
 	if s != 400 {
@@ -390,12 +426,60 @@ func TestV7CopyMigrationPreservesOldSessionsContentAndDefaults(t *testing.T) {
 		t.Fatal(status, out)
 	}
 	var v int
-	if e = migrated.QueryRow("PRAGMA user_version").Scan(&v); e != nil || v != 8 {
+	if e = migrated.QueryRow("PRAGMA user_version").Scan(&v); e != nil || v != 9 {
 		t.Fatal(v, e)
 	}
 	// The original fixture remains v7, demonstrating that tests migrated a copy.
 	if e = db.QueryRow("PRAGMA user_version").Scan(&v); e != nil || v != 7 {
 		t.Fatal(v, e)
+	}
+}
+
+func TestV8PluginPreferencesMigrateToScopedStorage(t *testing.T) {
+	db, a := newTestAPI(t)
+	x := token(t, a, "v8-prefs-x")
+	userID, err := a.service.Authenticate(x)
+	if err != nil {
+		t.Fatal(err)
+	}
+	prefs := []PluginPreference{{"notes", true}, {"todos", false}, {"dates", true}, {"inventory", true}, {"periods", false}}
+	raw, err := json.Marshal(prefs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = db.Exec(`DROP TABLE plugin_preferences;
+CREATE TABLE plugin_preferences(user_id TEXT PRIMARY KEY REFERENCES users(id),data TEXT NOT NULL,version INTEGER NOT NULL DEFAULT 1);
+PRAGMA user_version=8;`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = db.Exec("INSERT INTO plugin_preferences(user_id,data,version) VALUES(?,?,?)", userID, string(raw), 7); err != nil {
+		t.Fatal(err)
+	}
+	copyPath := filepath.Join(t.TempDir(), "v8-plugin-copy.sqlite")
+	if _, err = db.Exec("VACUUM INTO ?", copyPath); err != nil {
+		t.Fatal(err)
+	}
+	migrated, err := openDatabase(copyPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer migrated.Close()
+	var version int
+	if err = migrated.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != 9 {
+		t.Fatal(version, err)
+	}
+	b := NewAPI(migrated, fakeWechat{})
+	status, out := call(t, b, "GET", "/api/plugins", x, nil)
+	if status != 200 || out["preferenceVersion"].(float64) != 7 || out["plugins"].([]interface{})[0].(map[string]interface{})["id"] != "notes" || out["plugins"].([]interface{})[1].(map[string]interface{})["enabled"] != false {
+		t.Fatal("v8 personal preferences were not preserved", status, out)
+	}
+	status, out = call(t, b, "GET", "/api/plugins?scope=couple", x, nil)
+	if status != 200 || out["preferenceVersion"].(float64) != 0 || len(out["plugins"].([]interface{})) != 6 || out["plugins"].([]interface{})[4].(map[string]interface{})["id"] != "memories" {
+		t.Fatal("v9 couple defaults", status, out)
+	}
+	var check string
+	if err = migrated.QueryRow("PRAGMA integrity_check").Scan(&check); err != nil || check != "ok" {
+		t.Fatal("v9 integrity", check, err)
 	}
 }
 

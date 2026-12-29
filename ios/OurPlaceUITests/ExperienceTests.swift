@@ -43,7 +43,8 @@ import XCTest
         app.staticTexts["A note worth keeping"].tap()
         XCTAssertTrue(app.buttons["编辑"].waitForExistence(timeout: 5))
         app.buttons["编辑"].tap()
-        XCTAssertFalse(app.buttons["space.menu"].exists && app.buttons["space.menu"].isHittable, "Editing must block space switching")
+        XCTAssertFalse(app.buttons["space.personal"].exists && app.buttons["space.personal"].isHittable, "Editing must block personal space switching")
+        XCTAssertFalse(app.buttons["space.couple"].exists && app.buttons["space.couple"].isHittable, "Editing must block couple space switching")
         XCTAssertFalse(app.tabBars.buttons["日期计算"].exists && app.tabBars.buttons["日期计算"].isHittable, "Editing must block tab switching")
         app.textViews["entry.text"].tap(); app.textViews["entry.text"].typeText(" updated")
         let editedNote = try await editedValue(app.textViews["entry.text"], original: "A note worth keeping", app: app)
@@ -54,9 +55,8 @@ import XCTest
         screenshot("04-personal-dates", app)
         app.tabBars.buttons["随手记"].tap()
         XCTAssertTrue(app.staticTexts[editedNote].exists, "Each tab must preserve its navigation path")
-        app.buttons["space.menu"].tap()
-        screenshot("05-space-menu", app)
-        app.buttons.matching(identifier: "space.couple").firstMatch.tap()
+        screenshot("05-space-switcher", app)
+        switchSpace("space.couple", app)
         XCTAssertTrue(app.buttons["couple.invite"].waitForExistence(timeout: 5))
         screenshot("06-unpaired-records", app)
         app.buttons["couple.invite"].tap()
@@ -100,6 +100,7 @@ import XCTest
         app.buttons["平静"].tap(); app.buttons["entry.save"].tap()
         XCTAssertTrue(app.staticTexts["平静"].waitForExistence(timeout: 10))
         screenshot("10-couple-mood", app)
+        try await configureCouplePlugins(app)
         try await newModules(app, partnerToken: token, editedNote: editedNote)
         app.buttons["account.open"].tap()
         XCTAssertTrue(app.staticTexts["账户与设置"].waitForExistence(timeout: 5))
@@ -139,11 +140,53 @@ import XCTest
         XCTAssertTrue(app.tabBars.buttons["待办"].waitForExistence(timeout: 45), "Existing account must log in again and restore its Keychain session")
         screenshot("08b-relogin-home", app)
     }
+    private func configureCouplePlugins(_ app: XCUIApplication) async throws {
+        try selectLibrary(app)
+        screenshot("10b-couple-library", app)
+        try tapPluginManagement(app)
+        let anniversaries = app.switches["plugin.anniversaries"]
+        guard anniversaries.waitForExistence(timeout: 10) else {
+            screenshot("couple-plugin-management-unavailable", app)
+            let tree = XCTAttachment(string: app.debugDescription); tree.name = "couple-plugin-management-hierarchy"; tree.lifetime = .keepAlways; add(tree)
+            XCTFail("Couple plugin management must render the persisted anniversaries toggle")
+            throw InputFailure.incompleteSecureInput
+        }
+        screenshot("10c-couple-plugin-management", app)
+        try await setPlugin("anniversaries", enabled: false, app: app)
+        app.buttons["plugins.save"].tap()
+        let anniversaryTab = app.tabBars.buttons.matching(NSPredicate(format: "label == %@", "纪念日")).firstMatch
+        XCTAssertTrue(anniversaryTab.waitForNonExistence(timeout: 10), "Disabling a couple plugin must remove its configured tab")
+        screenshot("10d-couple-plugin-tab-hidden", app)
+        try tapPluginManagement(app)
+        XCTAssertEqual(app.switches["plugin.anniversaries"].value as? String, "0")
+        try await setPlugin("anniversaries", enabled: true, app: app)
+        app.buttons["plugins.save"].tap()
+        XCTAssertTrue(anniversaryTab.waitForExistence(timeout: 10), "Re-enabling a couple plugin must restore its configured tab")
+        try await tapWhenReady(anniversaryTab, name: "restored-anniversary", app: app)
+        XCTAssertTrue(app.staticTexts["Our first UI journey"].waitForExistence(timeout: 20), "Re-enabling must preserve shared data")
+    }
+    private func tapPluginManagement(_ app: XCUIApplication) throws {
+        let button = app.buttons["plugins.manage"]
+        for _ in 0..<6 {
+            if button.exists && button.isHittable {
+                button.tap()
+                return
+            }
+            app.swipeUp()
+        }
+        guard button.waitForExistence(timeout: 3), button.isHittable else {
+            screenshot("plugin-management-entry-unreachable", app)
+            let tree = XCTAttachment(string: app.debugDescription); tree.name = "plugin-management-entry-hierarchy"; tree.lifetime = .keepAlways; add(tree)
+            XCTFail("Plugin management must be reachable in the feature library")
+            throw InputFailure.incompleteSecureInput
+        }
+        button.tap()
+    }
     private func newModules(_ app: XCUIApplication, partnerToken: String, editedNote: String) async throws {
         switchSpace("space.personal", app)
         try selectLibrary(app)
         screenshot("11a-personal-library", app)
-        app.buttons["plugins.manage"].tap()
+        try tapPluginManagement(app)
         let notes = app.switches["plugin.notes"]
         guard notes.waitForExistence(timeout: 10) else {
             screenshot("plugin-management-unavailable", app)
@@ -155,9 +198,9 @@ import XCTest
         try await setPlugin("notes", enabled: false, app: app)
         app.buttons["plugins.save"].tap()
         XCTAssertTrue(app.buttons["plugins.manage"].waitForExistence(timeout: 10))
-        XCTAssertFalse(app.tabBars.buttons["随手记"].exists)
+        XCTAssertTrue(app.tabBars.buttons["随手记"].waitForNonExistence(timeout: 10))
         screenshot("11-plugin-disabled-data-preserved", app)
-        app.buttons["plugins.manage"].tap()
+        try tapPluginManagement(app)
         XCTAssertEqual(app.switches["plugin.notes"].value as? String, "0")
         try await setPlugin("notes", enabled: true, app: app)
         app.buttons["plugins.save"].tap()
@@ -435,8 +478,11 @@ import XCTest
         }
     }
     private func switchSpace(_ identifier: String, _ app: XCUIApplication) {
-        app.buttons["space.menu"].tap()
-        app.buttons.matching(identifier: identifier).firstMatch.tap()
+        let target = app.buttons[identifier]
+        XCTAssertTrue(target.waitForExistence(timeout: 10), "The animated space switcher must expose \(identifier)")
+        XCTAssertTrue(target.isHittable, "The animated space switcher option must be tappable")
+        target.tap()
+        XCTAssertTrue(target.isSelected, "The space switcher must update its selection")
     }
     private func tapWhenReady(_ element: XCUIElement, name: String, app: XCUIApplication, timeout: TimeInterval = 20) async throws {
         guard element.waitForExistence(timeout: timeout) else {
